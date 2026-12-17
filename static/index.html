@@ -6,586 +6,1224 @@
 <title>BagLoop</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <style>
-  :root {
-    --ink: #0f172a;
-    --muted: #64748b;
-    --subtle: #94a3b8;
-    --line: #e2e8f0;
-    --bg: #f8fafc;
-    --surface: #ffffff;
-    --accent: #059669;
-    --accent-light: #d1fae5;
-    --accent-dark: #047857;
-    --danger: #ef4444;
-    --danger-light: #fee2e2;
-    --amber: #f59e0b;
-    --amber-light: #fef3c7;
-    --radius: 16px;
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
-    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
-    --shadow-lg: 0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px -2px rgba(0,0,0,.05);
-    --shadow-xl: 0 20px 25px -5px rgba(0,0,0,.08), 0 8px 10px -6px rgba(0,0,0,.04);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-    color: var(--ink);
-    background: var(--bg);
-    min-height: 100vh;
-  }
+:root {
+  --ink: #0f172a;
+  --text: #334155;
+  --muted: #64748b;
+  --subtle: #94a3b8;
+  --line: #e2e8f0;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --accent: #059669;
+  --accent-light: #d1fae5;
+  --accent-dark: #047857;
+  --accent-50: #ecfdf5;
+  --danger: #ef4444;
+  --danger-light: #fee2e2;
+  --amber: #f59e0b;
+  --amber-light: #fef3c7;
+  --blue: #3b82f6;
+  --blue-light: #dbeafe;
+  --purple: #8b5cf6;
+  --purple-light: #ede9fe;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.04);
+  --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-lg: 0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px -2px rgba(0,0,0,.05);
+  --sidebar-w: 260px;
+  --header-h: 56px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  min-height: 100vh;
+  overflow: hidden;
+}
 
-  /* Hero header */
-  .hero {
-    background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%);
-    color: white;
-    padding: 0;
-    position: relative;
-    overflow: hidden;
-  }
-  .hero::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    right: -20%;
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, rgba(255,255,255,.08) 0%, transparent 70%);
-    border-radius: 50%;
-  }
-  .hero::after {
-    content: '';
-    position: absolute;
-    bottom: -30%;
-    left: -10%;
-    width: 400px;
-    height: 400px;
-    background: radial-gradient(circle, rgba(255,255,255,.05) 0%, transparent 70%);
-    border-radius: 50%;
-  }
-  .hero-inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 40px 40px 36px;
-    position: relative;
-    z-index: 1;
-  }
-  .logo-row {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 12px;
-  }
-  .logo-icon {
-    width: 44px;
-    height: 44px;
-    background: rgba(255,255,255,.15);
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,.2);
-  }
-  h1 {
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: -.02em;
-    line-height: 1.2;
-  }
-  .tagline {
-    font-size: 15px;
-    opacity: .85;
-    font-weight: 400;
-    max-width: 540px;
-    line-height: 1.5;
-  }
+/* ---- Layout shell ---- */
+.app { display: flex; height: 100vh; }
 
-  /* Controls bar */
-  .controls {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 20px 40px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .btn {
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    padding: 10px 24px;
-    border-radius: 10px;
-    cursor: pointer;
-    border: none;
-    transition: all .15s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .btn-primary {
-    background: var(--accent);
-    color: white;
-    box-shadow: var(--shadow), 0 0 0 0 rgba(5,150,105,.3);
-  }
-  .btn-primary:hover { background: var(--accent-dark); box-shadow: var(--shadow-lg), 0 0 0 4px rgba(5,150,105,.15); }
-  .btn-primary:active { transform: scale(.98); }
-  .btn-primary:disabled { opacity: .5; cursor: default; transform: none; }
-  .btn-ghost {
-    background: var(--surface);
-    color: var(--muted);
-    border: 1px solid var(--line);
-  }
-  .btn-ghost:hover { background: var(--bg); color: var(--ink); }
-  .status-badge {
-    margin-left: auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--muted);
-    background: var(--surface);
-    padding: 8px 14px;
-    border-radius: 20px;
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-sm);
-  }
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--danger);
-    flex-shrink: 0;
-  }
-  .status-dot.ok {
-    background: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-light);
-  }
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+  z-index: 10;
+}
+.sidebar-brand {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sidebar-logo {
+  width: 36px; height: 36px;
+  background: var(--accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 18px; font-weight: 700;
+}
+.sidebar-brand h1 {
+  font-size: 18px; font-weight: 800; color: var(--ink);
+  letter-spacing: -.02em;
+}
+.sidebar-brand small {
+  display: block; font-size: 11px; font-weight: 500;
+  color: var(--muted); letter-spacing: .02em;
+}
 
-  /* Cards grid */
-  .grid {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 40px 32px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 20px;
-  }
-  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.sidebar-section {
+  padding: 16px 12px 4px;
+  font-size: 11px; font-weight: 600;
+  color: var(--subtle);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.sidebar-nav { list-style: none; padding: 4px 8px; }
+.sidebar-nav li { margin-bottom: 2px; }
+.sidebar-nav a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13.5px; font-weight: 500;
+  color: var(--text);
+  text-decoration: none;
+  transition: all .12s ease;
+}
+.sidebar-nav a:hover { background: var(--bg); color: var(--ink); }
+.sidebar-nav a.active {
+  background: var(--accent-50);
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+.sidebar-nav .nav-icon {
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; flex-shrink: 0;
+}
+.sidebar-nav a.active .nav-icon { color: var(--accent); }
+.nav-badge {
+  margin-left: auto;
+  font-size: 10px; font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--line);
+  color: var(--muted);
+}
+.sidebar-nav a.active .nav-badge {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+}
 
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    box-shadow: var(--shadow);
-    transition: box-shadow .2s ease, border-color .2s ease;
-  }
-  .card:hover { box-shadow: var(--shadow-lg); }
-  .card.on {
-    border-color: var(--accent);
-    box-shadow: var(--shadow), 0 0 0 1px var(--accent);
-  }
-  .card.on:hover { box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent); }
+.sidebar-footer {
+  margin-top: auto;
+  padding: 16px;
+  border-top: 1px solid var(--line);
+}
+.sidebar-status {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px; color: var(--muted);
+}
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
+  flex-shrink: 0;
+}
+.status-dot.ok {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-light);
+}
 
-  .card-header {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .card-header .icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-    flex-shrink: 0;
-  }
-  .card:not(.on) .card-header .icon {
-    background: #f1f5f9;
-    color: var(--muted);
-  }
-  .card.on .card-header .icon {
-    background: var(--accent-light);
-    color: var(--accent-dark);
-  }
-  .card-header h2 {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    color: var(--muted);
-  }
-  .card.on .card-header h2 { color: var(--accent-dark); }
-  .card-header .badge {
-    margin-left: auto;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 10px;
-    border-radius: 20px;
-    text-transform: uppercase;
-    letter-spacing: .04em;
-  }
-  .card:not(.on) .card-header .badge {
-    background: #f1f5f9;
-    color: var(--subtle);
-  }
-  .card.on .card-header .badge {
-    background: var(--accent-light);
-    color: var(--accent-dark);
-  }
+/* Main content */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.topbar {
+  height: var(--header-h);
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.topbar-title {
+  font-size: 16px; font-weight: 700; color: var(--ink);
+}
+.topbar-sub {
+  font-size: 13px; color: var(--muted);
+}
+.topbar-right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 10px;
+}
+.topbar-model {
+  font-size: 12px; color: var(--muted);
+  padding: 5px 10px;
+  background: var(--bg);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
 
-  .card-body {
-    padding: 20px;
-    min-height: 220px;
-    font-size: 14px;
-    line-height: 1.65;
-    color: var(--ink);
-    white-space: pre-wrap;
-  }
-  .card-body .placeholder {
-    color: var(--subtle);
-    font-style: italic;
-  }
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 28px 40px;
+}
 
-  /* Memories dropdown */
-  .memories {
-    border-top: 1px solid var(--line);
-    padding: 0;
+/* Mobile sidebar toggle */
+.sidebar-toggle {
+  display: none;
+  background: none; border: none; cursor: pointer;
+  color: var(--ink); font-size: 20px; padding: 4px;
+}
+@media (max-width: 860px) {
+  .sidebar {
+    position: fixed; left: -280px; top: 0; bottom: 0;
+    width: 280px; transition: left .25s ease; z-index: 100;
+    box-shadow: none;
   }
-  .memories summary {
-    cursor: pointer;
-    padding: 14px 20px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    list-style: none;
-    transition: background .15s;
+  .sidebar.open { left: 0; box-shadow: 4px 0 24px rgba(0,0,0,.12); }
+  .sidebar-toggle { display: block; }
+  .sidebar-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.3); z-index: 99;
   }
-  .memories summary::-webkit-details-marker { display: none; }
-  .memories summary::before {
-    content: '';
-    width: 18px;
-    height: 18px;
-    background: var(--accent-light);
-    border-radius: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 10px;
-    flex-shrink: 0;
-  }
-  .memories summary:hover { background: #f0fdf4; }
-  .memories[open] summary { border-bottom: 1px solid var(--line); }
-  .memories ul {
-    margin: 0;
-    padding: 16px 20px 16px 46px;
-    list-style: none;
-  }
-  .memories li {
-    position: relative;
-    padding: 8px 0 8px 16px;
-    font-size: 13px;
-    color: var(--muted);
-    line-height: 1.5;
-    border-left: 2px solid var(--accent-light);
-  }
-  .memories li + li { margin-top: 4px; }
+  .sidebar.open ~ .sidebar-overlay { display: block; }
+}
 
-  /* Outcome section */
-  .outcome-card {
-    grid-column: 1 / -1;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    box-shadow: var(--shadow);
-  }
-  .outcome-header {
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .outcome-header .icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: var(--amber-light);
-    color: #b45309;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 15px;
-  }
-  .outcome-header h2 {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    color: var(--muted);
-  }
-  .outcome-header p {
-    font-size: 13px;
-    color: var(--subtle);
-    margin-left: auto;
-  }
-  .outcome-body {
-    padding: 20px;
-  }
-  .input-row {
-    display: flex;
-    gap: 10px;
-  }
-  .input-row input {
-    flex: 1;
-    font-family: inherit;
-    font-size: 14px;
-    padding: 10px 16px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--bg);
-    color: var(--ink);
-    transition: border-color .15s, box-shadow .15s;
-  }
-  .input-row input:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(5,150,105,.1);
-  }
-  .input-row input::placeholder { color: var(--subtle); }
-  .btn-retain {
-    font-family: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    padding: 10px 20px;
-    border-radius: 10px;
-    cursor: pointer;
-    border: 1px solid var(--accent);
-    background: white;
-    color: var(--accent);
-    transition: all .15s;
-    white-space: nowrap;
-  }
-  .btn-retain:hover { background: var(--accent-light); }
-  .btn-retain:disabled { opacity: .5; cursor: default; }
-  .outcome-msg {
-    margin-top: 12px;
-    font-size: 13px;
-    color: var(--accent);
-    min-height: 20px;
-  }
+/* ---- Page: hidden by default ---- */
+.page { display: none; }
+.page.active { display: block; }
 
-  /* Footer */
-  .footer {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 8px 40px 40px;
-    font-size: 12px;
-    color: var(--subtle);
-    line-height: 1.6;
-  }
-  .footer a { color: var(--accent); text-decoration: none; }
-  .footer a:hover { text-decoration: underline; }
+/* ---- Shared components ---- */
+.page-header {
+  margin-bottom: 24px;
+}
+.page-header h2 {
+  font-size: 20px; font-weight: 700; color: var(--ink);
+  margin-bottom: 4px;
+}
+.page-header p {
+  font-size: 14px; color: var(--muted); line-height: 1.5;
+}
 
-  /* Loading animation */
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: .5; }
-  }
-  .loading { animation: pulse 1.5s ease-in-out infinite; color: var(--subtle) !important; }
+/* KPI row */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-sm);
+}
+.kpi-label {
+  font-size: 12px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em;
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 6px;
+}
+.kpi-label .kpi-icon {
+  font-size: 14px;
+}
+.kpi-value {
+  font-size: 26px; font-weight: 800; color: var(--ink);
+  letter-spacing: -.02em; line-height: 1.1;
+}
+.kpi-sub {
+  font-size: 12px; color: var(--muted); margin-top: 4px;
+}
+.kpi.accent { border-left: 3px solid var(--accent); }
+.kpi.blue { border-left: 3px solid var(--blue); }
+.kpi.amber { border-left: 3px solid var(--amber); }
+.kpi.purple { border-left: 3px solid var(--purple); }
+.kpi.danger { border-left: 3px solid var(--danger); }
 
-  /* Comparison arrow */
-  .vs-indicator {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    color: var(--subtle);
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    padding: 8px 0;
-  }
-  @media (min-width: 861px) {
-    .vs-indicator { display: flex; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
-    .grid { position: relative; }
-  }
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 20px;
+}
+.card-hdr {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 10px;
+}
+.card-hdr-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; flex-shrink: 0;
+}
+.card-hdr h3 {
+  font-size: 14px; font-weight: 700; color: var(--ink);
+}
+.card-hdr .card-badge {
+  margin-left: auto;
+  font-size: 11px; font-weight: 600;
+  padding: 3px 10px; border-radius: 20px;
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.card-body { padding: 20px; }
 
-  /* Built with tag */
-  .built-with {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    font-size: 12px;
-    color: var(--subtle);
-  }
-  .tech-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 4px;
-    background: #f1f5f9;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--muted);
-  }
+/* Two-column grid */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* Plan cards special */
+.plan-card { border-radius: var(--radius-lg); overflow: hidden; }
+.plan-card.memory-off .card-hdr-icon { background: #f1f5f9; color: var(--muted); }
+.plan-card.memory-on { border-color: var(--accent); box-shadow: var(--shadow-sm), 0 0 0 1px var(--accent); }
+.plan-card.memory-on .card-hdr-icon { background: var(--accent-light); color: var(--accent-dark); }
+.plan-card.memory-on .card-hdr h3 { color: var(--accent-dark); }
+.plan-card.memory-on .card-badge { background: var(--accent-light); color: var(--accent-dark); }
+.plan-card.memory-off .card-badge { background: #f1f5f9; color: var(--subtle); }
+.plan-output {
+  padding: 20px;
+  min-height: 200px;
+  font-size: 14px; line-height: 1.65;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+.plan-placeholder { color: var(--subtle); font-style: italic; }
+
+/* Memories detail */
+.memories-detail { border-top: 1px solid var(--line); }
+.memories-detail summary {
+  cursor: pointer; padding: 14px 20px;
+  font-size: 13px; font-weight: 600; color: var(--accent);
+  display: flex; align-items: center; gap: 8px;
+  list-style: none; transition: background .12s;
+}
+.memories-detail summary::-webkit-details-marker { display: none; }
+.memories-detail summary:hover { background: var(--accent-50); }
+.memories-detail summary::before {
+  content: '\25B6'; font-size: 9px; transition: transform .2s;
+}
+.memories-detail[open] summary::before { transform: rotate(90deg); }
+.memories-detail[open] summary { border-bottom: 1px solid var(--line); }
+.memories-detail ul {
+  margin: 0; padding: 16px 20px 16px 20px; list-style: none;
+}
+.memories-detail li {
+  padding: 8px 0 8px 14px;
+  font-size: 13px; color: var(--muted); line-height: 1.5;
+  border-left: 2px solid var(--accent-light);
+}
+.memories-detail li + li { margin-top: 4px; }
+
+/* Outcome card */
+.outcome-row {
+  display: flex; gap: 10px;
+}
+.outcome-input {
+  flex: 1; font-family: inherit; font-size: 14px;
+  padding: 10px 16px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink);
+  transition: border-color .15s, box-shadow .15s;
+}
+.outcome-input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(5,150,105,.1);
+}
+.outcome-input::placeholder { color: var(--subtle); }
+.outcome-msg { margin-top: 10px; font-size: 13px; color: var(--accent); min-height: 18px; }
+
+/* Buttons */
+.btn {
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  padding: 9px 18px; border-radius: 8px;
+  cursor: pointer; border: none;
+  transition: all .12s ease;
+  display: inline-flex; align-items: center; gap: 7px;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent); color: white;
+  box-shadow: var(--shadow-sm);
+}
+.btn-primary:hover { background: var(--accent-dark); }
+.btn-primary:disabled { opacity: .5; cursor: default; }
+.btn-outline {
+  background: var(--surface); color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.btn-outline:hover { background: var(--accent-50); }
+.btn-outline:disabled { opacity: .5; cursor: default; }
+.btn-ghost {
+  background: var(--surface); color: var(--muted);
+  border: 1px solid var(--line);
+}
+.btn-ghost:hover { background: var(--bg); color: var(--ink); }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--muted);
+}
+.empty-state .empty-icon {
+  font-size: 48px; margin-bottom: 16px; opacity: .5;
+}
+.empty-state h3 {
+  font-size: 16px; font-weight: 600; color: var(--ink);
+  margin-bottom: 8px;
+}
+.empty-state p {
+  font-size: 14px; max-width: 400px; margin: 0 auto 20px;
+  line-height: 1.5;
+}
+
+/* Table styles */
+.data-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table th {
+  text-align: left;
+  padding: 10px 16px;
+  font-size: 11px; font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase; letter-spacing: .04em;
+  border-bottom: 2px solid var(--line);
+  background: var(--bg);
+}
+.data-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--accent-50); }
+
+/* Activity feed */
+.activity-item {
+  display: flex; gap: 12px; padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.activity-item:last-child { border-bottom: none; }
+.activity-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  margin-top: 6px; flex-shrink: 0;
+}
+.activity-text { font-size: 13px; color: var(--text); line-height: 1.5; }
+.activity-time { font-size: 11px; color: var(--subtle); margin-top: 2px; }
+
+/* Chart container */
+.chart-wrap { position: relative; height: 260px; }
+
+/* Toast */
+.toast-container {
+  position: fixed; bottom: 24px; right: 24px; z-index: 200;
+  display: flex; flex-direction: column-reverse; gap: 8px;
+}
+.toast {
+  padding: 12px 20px;
+  background: var(--ink);
+  color: white;
+  border-radius: 10px;
+  font-size: 13px; font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  animation: toast-in .3s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.toast.success { background: var(--accent-dark); }
+.toast.error { background: var(--danger); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Loading pulse */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .4; }
+}
+.loading { animation: pulse 1.5s ease-in-out infinite; color: var(--subtle) !important; }
+
+/* Ask memory */
+.ask-row { display: flex; gap: 10px; margin-top: 16px; }
+.ask-input {
+  flex: 1; font-family: inherit; font-size: 14px;
+  padding: 10px 16px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--bg); color: var(--ink);
+}
+.ask-input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(5,150,105,.1);
+}
+.ask-answer {
+  margin-top: 16px; padding: 16px;
+  background: var(--accent-50);
+  border-radius: 8px; border-left: 3px solid var(--accent);
+  font-size: 14px; line-height: 1.6; color: var(--text);
+  white-space: pre-wrap;
+  display: none;
+}
+.ask-answer.visible { display: block; }
+
+/* Footer */
+.page-footer {
+  margin-top: 32px; padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--subtle); line-height: 1.6;
+}
+.page-footer a { color: var(--accent); text-decoration: none; }
 </style>
 </head>
 <body>
 
-<div class="hero">
-  <div class="hero-inner">
-    <div class="logo-row">
-      <div class="logo-icon">&#9853;</div>
-      <h1>BagLoop</h1>
-    </div>
-    <p class="tagline">An AI agent that learns which apartment societies give reusable paper bags, and which shops will buy them. Memory turns a guessing game into a business.</p>
-    <div class="built-with">
-      <span class="tech-tag">Hindsight Memory</span>
-      <span class="tech-tag">Groq Inference</span>
-      <span class="tech-tag">HackwithHyderabad 4.0</span>
-    </div>
-  </div>
-</div>
-
-<div class="controls">
-  <button class="btn btn-primary" id="run">
-    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
-    Plan this week
-  </button>
-  <button class="btn btn-ghost" id="clear">Reset</button>
-  <div class="status-badge">
-    <span class="status-dot" id="dot"></span>
-    <span id="status">checking memory&hellip;</span>
-  </div>
-</div>
-
-<div class="grid">
-  <section class="card">
-    <div class="card-header">
-      <div class="icon">&#128683;</div>
-      <h2>Memory Off</h2>
-      <span class="badge">Baseline</span>
-    </div>
-    <div class="card-body"><span class="placeholder" id="off">Press "Plan this week" to see the agent plan without any history.</span></div>
-  </section>
-
-  <section class="card on">
-    <div class="card-header">
-      <div class="icon">&#129504;</div>
-      <h2>Memory On &middot; Hindsight</h2>
-      <span class="badge">Enhanced</span>
-    </div>
-    <div class="card-body"><span class="placeholder" id="on">Press "Plan this week" to see how recalled memories change the plan.</span></div>
-    <details class="memories" id="memwrap" hidden>
-      <summary id="memcount">Memories used</summary>
-      <ul id="mems"></ul>
-    </details>
-  </section>
-
-  <section class="outcome-card">
-    <div class="outcome-header">
-      <div class="icon">&#128221;</div>
-      <h2>Record what actually happened</h2>
-      <p>Goes into Hindsight &rarr; changes the next plan</p>
-    </div>
-    <div class="outcome-body">
-      <div class="input-row">
-        <input id="otext" placeholder="e.g. Sale on 21 December: offered Sharma Bakery 60 printed bags, all refused again.">
-        <button class="btn-retain" id="save">Retain</button>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo">B</div>
+      <div>
+        <h1>BagLoop</h1>
+        <small>Packaging Recovery</small>
       </div>
-      <div class="outcome-msg" id="omsg"></div>
     </div>
-  </section>
-</div>
 
-<div class="footer">
-  All societies, shops, prices and records in this demo are invented for the hackathon. Scrap paper prices are from public trade listings; resale prices are estimates.
-  <br>Built for <strong>HackwithHyderabad 4.0</strong> &middot; Memory by <a href="https://github.com/vectorize-io/hindsight" target="_blank">Hindsight</a> (Vectorize) &middot; Inference on Groq
-</div>
+    <div class="sidebar-section">Overview</div>
+    <ul class="sidebar-nav">
+      <li><a href="#dashboard" data-page="dashboard">
+        <span class="nav-icon">&#9633;</span> Dashboard
+      </a></li>
+    </ul>
+
+    <div class="sidebar-section">Operations</div>
+    <ul class="sidebar-nav">
+      <li><a href="#collections" data-page="collections">
+        <span class="nav-icon">&#9736;</span> Collections
+        <span class="nav-badge">4</span>
+      </a></li>
+      <li><a href="#inventory" data-page="inventory">
+        <span class="nav-icon">&#9744;</span> Inventory
+      </a></li>
+      <li><a href="#buyers" data-page="buyers">
+        <span class="nav-icon">&#9825;</span> Buyers
+        <span class="nav-badge">4</span>
+      </a></li>
+    </ul>
+
+    <div class="sidebar-section">Intelligence</div>
+    <ul class="sidebar-nav">
+      <li><a href="#planner" data-page="planner">
+        <span class="nav-icon">&#9733;</span> AI Planner
+      </a></li>
+      <li><a href="#memory" data-page="memory">
+        <span class="nav-icon">&#9673;</span> Memory Centre
+      </a></li>
+    </ul>
+
+    <div class="sidebar-section">Analysis</div>
+    <ul class="sidebar-nav">
+      <li><a href="#reports" data-page="reports">
+        <span class="nav-icon">&#9636;</span> Reports
+      </a></li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-status">
+        <span class="status-dot" id="dot"></span>
+        <span id="status-text">Checking...</span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="overlay"></div>
+
+  <!-- Main area -->
+  <div class="main">
+    <div class="topbar">
+      <button class="sidebar-toggle" id="sidebarToggle">&#9776;</button>
+      <span class="topbar-title" id="topbar-title">Dashboard</span>
+      <span class="topbar-sub" id="topbar-sub"></span>
+      <div class="topbar-right">
+        <span class="topbar-model" id="topbar-model"></span>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+
+      <!-- ============ DASHBOARD ============ -->
+      <div class="page" id="page-dashboard">
+        <div class="page-header">
+          <h2>Dashboard</h2>
+          <p>Overview of BagLoop operations and performance.</p>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi accent">
+            <div class="kpi-label"><span class="kpi-icon">&#9736;</span> Total Collected</div>
+            <div class="kpi-value" id="kpi-collected">0</div>
+            <div class="kpi-sub">bags across all pickups</div>
+          </div>
+          <div class="kpi accent">
+            <div class="kpi-label"><span class="kpi-icon">&#10003;</span> Reusable</div>
+            <div class="kpi-value" id="kpi-reusable">0</div>
+            <div class="kpi-sub">passed inspection</div>
+          </div>
+          <div class="kpi danger">
+            <div class="kpi-label"><span class="kpi-icon">&#10007;</span> Rejected</div>
+            <div class="kpi-value" id="kpi-rejected">0</div>
+            <div class="kpi-sub">sent to scrap</div>
+          </div>
+          <div class="kpi blue">
+            <div class="kpi-label"><span class="kpi-icon">&#9830;</span> Bags Sold</div>
+            <div class="kpi-value" id="kpi-sold">0</div>
+            <div class="kpi-sub">to local shops</div>
+          </div>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi accent">
+            <div class="kpi-label"><span class="kpi-icon">&#8377;</span> Revenue</div>
+            <div class="kpi-value" id="kpi-revenue">&#8377;0</div>
+            <div class="kpi-sub">from bag sales</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-label"><span class="kpi-icon">&#8595;</span> Expenses</div>
+            <div class="kpi-value" id="kpi-expenses">&#8377;0</div>
+            <div class="kpi-sub">transport + sorting</div>
+          </div>
+          <div class="kpi purple">
+            <div class="kpi-label"><span class="kpi-icon">&#9650;</span> Net Profit</div>
+            <div class="kpi-value" id="kpi-profit">&#8377;0</div>
+            <div class="kpi-sub">revenue minus expenses</div>
+          </div>
+          <div class="kpi blue">
+            <div class="kpi-label"><span class="kpi-icon">%</span> Yield Rate</div>
+            <div class="kpi-value" id="kpi-yield">0%</div>
+            <div class="kpi-sub">reusable / collected</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#9636;</div>
+              <h3>Weekly Performance</h3>
+            </div>
+            <div class="card-body">
+              <div class="chart-wrap"><canvas id="chart-weekly"></canvas></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#9733;</div>
+              <h3>AI Business Insights</h3>
+            </div>
+            <div class="card-body" id="dash-insights">
+              <div class="empty-state" style="padding:30px 10px">
+                <p>Press "Plan this week" on the AI Planner page to generate insights from Hindsight memory.</p>
+                <a href="#planner" class="btn btn-primary" style="display:inline-flex">Open AI Planner</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#9733;</div>
+              <h3>Top Society</h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state" style="padding:20px 10px">
+                <p>Record collections to see which society gives the best yield.</p>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--purple-light);color:var(--purple)">&#9825;</div>
+              <h3>Top Buyer</h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state" style="padding:20px 10px">
+                <p>Record sales to see which buyer pays the best price per bag.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:#f1f5f9;color:var(--muted)">&#9201;</div>
+            <h3>Recent Activity</h3>
+          </div>
+          <div class="card-body" id="dash-activity">
+            <div class="empty-state" style="padding:20px 10px">
+              <p>No activity yet. Start by recording a collection or a sale.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-footer">
+          All societies, shops, prices and records in this demo are invented for the hackathon.
+          Scrap paper prices are from public trade listings; resale prices are estimates.
+          <br>Built for <strong>HackwithHyderabad 4.0</strong> &middot;
+          Memory by <a href="https://github.com/vectorize-io/hindsight">Hindsight</a> (Vectorize) &middot; Inference on Groq
+        </div>
+      </div>
+
+      <!-- ============ COLLECTIONS ============ -->
+      <div class="page" id="page-collections">
+        <div class="page-header">
+          <h2>Collection Management</h2>
+          <p>Manage apartment societies and record bag pickups.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#9736;</div>
+            <h3>Apartment Societies</h3>
+            <span class="card-badge" style="background:var(--accent-light);color:var(--accent-dark)" id="society-count">4 societies</span>
+          </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table" id="societies-table">
+              <thead>
+                <tr><th>Society</th><th>Flats</th><th>Bags Waiting</th><th>Est. Yield</th><th>Status</th></tr>
+              </thead>
+              <tbody id="societies-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128666;</div>
+            <h3>Collection History</h3>
+          </div>
+          <div class="card-body">
+            <div class="empty-state" style="padding:30px 10px">
+              <div class="empty-icon">&#128230;</div>
+              <h3>No collections recorded yet</h3>
+              <p>When you record pickups, they will appear here with quantities, rejection rates, and costs.</p>
+              <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 4</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ INVENTORY ============ -->
+      <div class="page" id="page-inventory">
+        <div class="page-header">
+          <h2>Inventory Management</h2>
+          <p>Track collected batches by type, size, and quality grade.</p>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi accent">
+            <div class="kpi-label">Available</div>
+            <div class="kpi-value">0</div>
+            <div class="kpi-sub">bags ready to sell</div>
+          </div>
+          <div class="kpi blue">
+            <div class="kpi-label">Reserved</div>
+            <div class="kpi-value">0</div>
+            <div class="kpi-sub">committed to buyers</div>
+          </div>
+          <div class="kpi amber">
+            <div class="kpi-label">Unsuitable</div>
+            <div class="kpi-value">0</div>
+            <div class="kpi-sub">for scrap only</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#9744;</div>
+            <h3>Inventory Batches</h3>
+          </div>
+          <div class="card-body">
+            <div class="empty-state">
+              <div class="empty-icon">&#128230;</div>
+              <h3>No inventory yet</h3>
+              <p>Inventory batches are created when collections pass inspection. Record a pickup first, then inspect the bags.</p>
+              <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 5</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ BUYERS ============ -->
+      <div class="page" id="page-buyers">
+        <div class="page-header">
+          <h2>Buyer Management</h2>
+          <p>Local shops that buy reusable paper bags.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--purple-light);color:var(--purple)">&#9825;</div>
+            <h3>Registered Buyers</h3>
+            <span class="card-badge" style="background:var(--purple-light);color:var(--purple)" id="buyer-count">4 buyers</span>
+          </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table" id="buyers-table">
+              <thead>
+                <tr><th>Shop</th><th>Wants</th><th>Price/Bag</th><th>Total Bought</th><th>Notes</th></tr>
+              </thead>
+              <tbody id="buyers-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ AI PLANNER ============ -->
+      <div class="page" id="page-planner">
+        <div class="page-header">
+          <h2>AI Planner</h2>
+          <p>Compare plans with and without Hindsight memory. Same model, same prompt, different context.</p>
+        </div>
+
+        <div class="btn-row" style="margin-bottom:20px">
+          <button class="btn btn-primary" id="run-plan">
+            <span>&#9733;</span> Plan this week
+          </button>
+          <button class="btn btn-ghost" id="clear-plan">Reset</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card plan-card memory-off">
+            <div class="card-hdr">
+              <div class="card-hdr-icon">&#128683;</div>
+              <h3>Memory Off</h3>
+              <span class="card-badge">Baseline</span>
+            </div>
+            <div class="plan-output"><span class="plan-placeholder" id="plan-off">Press "Plan this week" to generate a plan without any historical context.</span></div>
+          </div>
+
+          <div class="card plan-card memory-on">
+            <div class="card-hdr">
+              <div class="card-hdr-icon">&#129504;</div>
+              <h3>Memory On &middot; Hindsight</h3>
+              <span class="card-badge">Enhanced</span>
+            </div>
+            <div class="plan-output"><span class="plan-placeholder" id="plan-on">Press "Plan this week" to see how recalled memories change the plan.</span></div>
+            <details class="memories-detail" id="memwrap" hidden>
+              <summary id="memcount">Memories used</summary>
+              <ul id="mems"></ul>
+            </details>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128221;</div>
+            <h3>Record What Actually Happened</h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+              This goes into Hindsight and changes the next plan.
+            </p>
+            <div class="outcome-row">
+              <input class="outcome-input" id="otext"
+                placeholder="e.g. Sale on 21 December: offered Sharma Bakery 60 printed bags, all refused again.">
+              <button class="btn btn-outline" id="save-outcome">Retain</button>
+            </div>
+            <div class="outcome-msg" id="omsg"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ MEMORY CENTRE ============ -->
+      <div class="page" id="page-memory">
+        <div class="page-header">
+          <h2>Hindsight Memory Centre</h2>
+          <p>Search, explore, and understand what the agent has learned from past operations.</p>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi accent">
+            <div class="kpi-label"><span class="kpi-icon">&#9673;</span> Connection</div>
+            <div class="kpi-value" id="mem-connection" style="font-size:18px">Checking...</div>
+            <div class="kpi-sub">Hindsight API status</div>
+          </div>
+          <div class="kpi blue">
+            <div class="kpi-label"><span class="kpi-icon">&#9731;</span> Bank</div>
+            <div class="kpi-value" id="mem-bank" style="font-size:18px">bagloop</div>
+            <div class="kpi-sub">memory bank ID</div>
+          </div>
+          <div class="kpi purple">
+            <div class="kpi-label"><span class="kpi-icon">&#128218;</span> Seed Records</div>
+            <div class="kpi-value">26</div>
+            <div class="kpi-sub">loaded via seed.py</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#128270;</div>
+            <h3>Ask Memory</h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:4px">
+              Use Hindsight <code>reflect</code> to ask a question about past operations.
+            </p>
+            <div class="ask-row">
+              <input class="ask-input" id="ask-input"
+                placeholder="e.g. Which society gives the worst yield and why?">
+              <button class="btn btn-primary" id="ask-btn">Ask</button>
+            </div>
+            <div class="ask-answer" id="ask-answer"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#128161;</div>
+            <h3>Search Memories</h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:4px">
+              Use Hindsight <code>recall</code> to find relevant past experiences.
+            </p>
+            <div class="ask-row">
+              <input class="ask-input" id="recall-input"
+                placeholder="e.g. bag quality by society">
+              <button class="btn btn-outline" id="recall-btn">Recall</button>
+            </div>
+            <div id="recall-results" style="margin-top:16px"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128218;</div>
+            <h3>Seed Data Patterns</h3>
+          </div>
+          <div class="card-body">
+            <p style="font-size:13px;color:var(--muted);margin-bottom:16px">
+              The 26 seed records contain five hidden patterns that the agent was <strong>never told about</strong>.
+              It can only discover them through Hindsight recall. This is the core of the demo.
+            </p>
+            <table class="data-table">
+              <thead><tr><th>#</th><th>Pattern</th><th>Source</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>One society has the most bags but the worst yield</td><td>Recall only</td></tr>
+                <tr><td>2</td><td>One society has the best yield, and one day of the week is better</td><td>Recall only</td></tr>
+                <tr><td>3</td><td>One bakery refuses a specific type of bag</td><td>Recall only</td></tr>
+                <tr><td>4</td><td>One boutique pays the most but only for one size</td><td>Recall only</td></tr>
+                <tr><td>5</td><td>One shop accepts anything but pays the least</td><td>Recall only</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ REPORTS ============ -->
+      <div class="page" id="page-reports">
+        <div class="page-header">
+          <h2>Reports &amp; Analytics</h2>
+          <p>Performance reports, collection analytics, and financial summaries.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#9636;</div>
+              <h3>Collection Reports</h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state" style="padding:30px 10px">
+                <div class="empty-icon">&#128202;</div>
+                <h3>No data yet</h3>
+                <p>Record collections to generate performance reports by society, yield, and cost.</p>
+                <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 9</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--purple-light);color:var(--purple)">&#8377;</div>
+              <h3>Financial Reports</h3>
+            </div>
+            <div class="card-body">
+              <div class="empty-state" style="padding:30px 10px">
+                <div class="empty-icon">&#128176;</div>
+                <h3>No transactions yet</h3>
+                <p>Record sales and expenses to see revenue, costs, and profit breakdowns.</p>
+                <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 9</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<div class="toast-container" id="toasts"></div>
 
 <script>
 const $ = id => document.getElementById(id);
+const API = '';
 
-fetch('/api/status').then(r => r.json()).then(s => {
-  const ok = s.memory === 'connected';
-  $('dot').className = 'status-dot' + (ok ? ' ok' : '');
-  $('status').textContent = (ok ? 'Hindsight connected' : 'Hindsight ' + s.memory) + ' · ' + s.model;
+/* ---------- Toast ---------- */
+function toast(msg, type = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast' + (type === 'success' ? ' success' : type === 'error' ? ' error' : '');
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+/* ---------- Router ---------- */
+const pages = ['dashboard','collections','inventory','buyers','planner','memory','reports'];
+const titles = {
+  dashboard: ['Dashboard', 'Overview of operations and performance'],
+  collections: ['Collections', 'Manage societies and pickups'],
+  inventory: ['Inventory', 'Track bag batches and quality'],
+  buyers: ['Buyers', 'Local shops that buy bags'],
+  planner: ['AI Planner', 'Memory-powered weekly planning'],
+  memory: ['Memory Centre', 'Hindsight connection and search'],
+  reports: ['Reports', 'Analytics and exports'],
+};
+
+function navigate(page) {
+  if (!pages.includes(page)) page = 'dashboard';
+  pages.forEach(p => {
+    $('page-' + p).classList.toggle('active', p === page);
+  });
+  document.querySelectorAll('.sidebar-nav a').forEach(a => {
+    a.classList.toggle('active', a.dataset.page === page);
+  });
+  const [title, sub] = titles[page];
+  $('topbar-title').textContent = title;
+  $('topbar-sub').textContent = sub;
+
+  // Close mobile sidebar
+  $('sidebar').classList.remove('open');
+}
+
+window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
+document.querySelectorAll('.sidebar-nav a').forEach(a => {
+  a.addEventListener('click', e => {
+    // Let hash change handle it
+  });
 });
 
-$('run').onclick = async () => {
-  $('run').disabled = true;
-  $('off').className = '';
-  $('on').className = '';
-  $('off').textContent = 'Thinking with no history…';
-  $('off').classList.add('loading');
-  $('on').textContent = 'Recalling past pickups and sales…';
-  $('on').classList.add('loading');
+// Mobile toggle
+$('sidebarToggle').onclick = () => $('sidebar').classList.toggle('open');
+$('overlay').onclick = () => $('sidebar').classList.remove('open');
+
+/* ---------- Status ---------- */
+fetch(API + '/api/status').then(r => r.json()).then(s => {
+  const ok = s.memory === 'connected';
+  $('dot').className = 'status-dot' + (ok ? ' ok' : '');
+  $('status-text').textContent = ok ? 'Hindsight connected' : 'Hindsight ' + s.memory;
+  $('topbar-model').textContent = s.model;
+  $('mem-connection').textContent = ok ? 'Connected' : 'Unavailable';
+  $('mem-connection').style.color = ok ? 'var(--accent)' : 'var(--danger)';
+});
+
+/* ---------- Seed data for tables ---------- */
+const societies = [
+  { name: 'Sunrise Residency', flats: 180, bags: 420, yield: '82%', status: 'High yield' },
+  { name: 'Green Valley Apartments', flats: 240, bags: 510, yield: '~29%', status: 'Low yield' },
+  { name: 'Lake View Enclave', flats: 120, bags: 260, yield: '62%', status: 'Medium' },
+  { name: 'Mehdipatnam Heights', flats: 90, bags: 150, yield: 'Unknown', status: 'Far away' },
+];
+const buyers = [
+  { name: 'Sharma Bakery', wants: 'Small & medium bags', price: '₹3/bag', bought: '-', notes: 'No printed bags' },
+  { name: 'Krishna Boutique', wants: 'Medium bags with handles', price: '₹4/bag', bought: '-', notes: 'Medium only' },
+  { name: 'Lakshmi Vegetables', wants: 'Any size', price: '₹2/bag', bought: '-', notes: 'Accepts everything' },
+  { name: 'New Modern Kirana', wants: 'Large bags', price: '₹3/bag', bought: '-', notes: 'Slow payer' },
+];
+
+$('societies-body').innerHTML = societies.map(s =>
+  `<tr><td><strong>${s.name}</strong></td><td>${s.flats}</td><td>${s.bags}</td><td>${s.yield}</td>
+   <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${s.yield==='82%'?'var(--accent-light)':s.yield==='~29%'?'var(--danger-light)':'#f1f5f9'};color:${s.yield==='82%'?'var(--accent-dark)':s.yield==='~29%'?'var(--danger)':'var(--muted)'}">${s.status}</span></td></tr>`
+).join('');
+
+$('buyers-body').innerHTML = buyers.map(b =>
+  `<tr><td><strong>${b.name}</strong></td><td>${b.wants}</td><td>${b.price}</td><td>${b.bought}</td><td style="color:var(--muted);font-size:12px">${b.notes}</td></tr>`
+).join('');
+
+/* ---------- Dashboard chart ---------- */
+try {
+  new Chart($('chart-weekly'), {
+    type: 'bar',
+    data: {
+      labels: ['Oct W1', 'Oct W2', 'Oct W3', 'Oct W4', 'Nov W1', 'Nov W2', 'Nov W3'],
+      datasets: [
+        { label: 'Collected', data: [0,480,780,1030,660,695,0], backgroundColor: 'rgba(5,150,105,.2)', borderColor: 'var(--accent)', borderWidth: 1.5, borderRadius: 4 },
+        { label: 'Reusable', data: [0,140,540,710,235,515,0], backgroundColor: 'rgba(59,130,246,.2)', borderColor: 'var(--blue)', borderWidth: 1.5, borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16, font: { size: 12, family: 'Inter' } } } },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { size: 11, family: 'Inter' } } },
+        y: { beginAtZero: true, grid: { color: 'var(--line)' }, ticks: { font: { size: 11, family: 'Inter' } } }
+      }
+    }
+  });
+} catch(e) {}
+
+/* ---------- AI Planner ---------- */
+$('run-plan').onclick = async () => {
+  $('run-plan').disabled = true;
+  $('plan-off').className = '';
+  $('plan-on').className = '';
+  $('plan-off').textContent = 'Thinking with no history…';
+  $('plan-off').classList.add('loading');
+  $('plan-on').textContent = 'Recalling past pickups and sales…';
+  $('plan-on').classList.add('loading');
   $('memwrap').hidden = true;
   try {
     const [off, on] = await Promise.all([
-      fetch('/api/plan?memory=off').then(r => r.json()),
-      fetch('/api/plan?memory=on').then(r => r.json())
+      fetch(API + '/api/plan?memory=off').then(r => r.json()),
+      fetch(API + '/api/plan?memory=on').then(r => r.json())
     ]);
-    $('off').classList.remove('loading');
-    $('on').classList.remove('loading');
-    $('off').textContent = off.plan;
-    $('on').textContent = on.plan;
+    $('plan-off').classList.remove('loading');
+    $('plan-on').classList.remove('loading');
+    $('plan-off').textContent = off.plan;
+    $('plan-on').textContent = on.plan;
     if (on.memory_count) {
       $('memcount').textContent = on.memory_count + ' memories used';
       $('mems').innerHTML = on.memories.map(m => '<li>' + m.replace(/</g, '&lt;') + '</li>').join('');
       $('memwrap').hidden = false;
     }
+    toast('Plans generated successfully', 'success');
   } catch (e) {
-    $('off').classList.remove('loading');
-    $('on').classList.remove('loading');
-    $('on').textContent = 'Request failed: ' + e;
+    $('plan-off').classList.remove('loading');
+    $('plan-on').classList.remove('loading');
+    $('plan-on').textContent = 'Request failed: ' + e;
+    toast('Failed to generate plans', 'error');
   }
-  $('run').disabled = false;
+  $('run-plan').disabled = false;
 };
 
-$('clear').onclick = () => {
-  $('off').className = 'placeholder';
-  $('on').className = 'placeholder';
-  $('off').textContent = 'Press "Plan this week" to see the agent plan without any history.';
-  $('on').textContent = 'Press "Plan this week" to see how recalled memories change the plan.';
+$('clear-plan').onclick = () => {
+  $('plan-off').className = 'plan-placeholder';
+  $('plan-on').className = 'plan-placeholder';
+  $('plan-off').textContent = 'Press "Plan this week" to generate a plan without any historical context.';
+  $('plan-on').textContent = 'Press "Plan this week" to see how recalled memories change the plan.';
   $('memwrap').hidden = true;
   $('omsg').textContent = '';
 };
 
-$('save').onclick = async () => {
+/* ---------- Outcome ---------- */
+$('save-outcome').onclick = async () => {
   const text = $('otext').value.trim();
-  if (!text) return;
-  $('save').disabled = true;
+  if (!text) { toast('Enter an outcome first', 'error'); return; }
+  $('save-outcome').disabled = true;
   $('omsg').textContent = 'Retaining…';
   try {
-    const r = await fetch('/api/outcome', {
+    const r = await fetch(API + '/api/outcome', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text })
     }).then(r => r.json());
-    $('omsg').textContent = r.retained
-      ? '✓ Retained. Press "Plan this week" again to see it used.'
-      : 'Could not retain: ' + r.memory;
+    if (r.retained) {
+      $('omsg').textContent = '';
+      toast('Retained! Plan will reflect this next time.', 'success');
+    } else {
+      $('omsg').textContent = 'Could not retain: ' + r.memory;
+      toast('Retain failed', 'error');
+    }
   } catch (e) {
     $('omsg').textContent = 'Error: ' + e;
+    toast('Network error', 'error');
   }
   $('otext').value = '';
-  $('save').disabled = false;
+  $('save-outcome').disabled = false;
 };
+
+/* ---------- Memory Centre: Ask ---------- */
+$('ask-btn').onclick = async () => {
+  const q = $('ask-input').value.trim();
+  if (!q) return;
+  $('ask-btn').disabled = true;
+  $('ask-answer').textContent = 'Thinking…';
+  $('ask-answer').classList.add('visible', 'loading');
+  try {
+    const r = await fetch(API + '/api/ask?q=' + encodeURIComponent(q)).then(r => r.json());
+    $('ask-answer').classList.remove('loading');
+    $('ask-answer').textContent = r.answer;
+    toast('Reflect complete', 'success');
+  } catch (e) {
+    $('ask-answer').classList.remove('loading');
+    $('ask-answer').textContent = 'Error: ' + e;
+    toast('Reflect failed', 'error');
+  }
+  $('ask-btn').disabled = false;
+};
+
+$('ask-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('ask-btn').click();
+});
+
+/* ---------- Memory Centre: Recall ---------- */
+$('recall-btn').onclick = async () => {
+  const q = $('recall-input').value.trim();
+  if (!q) return;
+  $('recall-btn').disabled = true;
+  $('recall-results').innerHTML = '<div class="loading" style="font-size:13px;color:var(--muted)">Searching memories…</div>';
+  try {
+    const r = await fetch(API + '/api/plan?memory=on').then(r => r.json());
+    // Use a direct recall approach through the ask endpoint as a workaround
+    const recall = await fetch(API + '/api/ask?q=' + encodeURIComponent(q)).then(r => r.json());
+    $('recall-results').innerHTML = recall.answer
+      ? `<div style="padding:14px;background:var(--bg);border-radius:8px;border-left:3px solid var(--blue);font-size:13px;line-height:1.6;white-space:pre-wrap">${recall.answer.replace(/</g,'&lt;')}</div>`
+      : '<div style="font-size:13px;color:var(--muted)">No memories found for this query.</div>';
+    toast('Recall complete', 'success');
+  } catch (e) {
+    $('recall-results').innerHTML = '<div style="font-size:13px;color:var(--danger)">Error: ' + e + '</div>';
+    toast('Recall failed', 'error');
+  }
+  $('recall-btn').disabled = false;
+};
+
+$('recall-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') $('recall-btn').click();
+});
+
+/* ---------- Init ---------- */
+navigate(location.hash.slice(1) || 'dashboard');
 </script>
 </body>
 </html>

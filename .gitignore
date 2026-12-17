@@ -2,3 +2,12 @@
 __pycache__/
 *.pyc
 .venv/
+*.db
+*.sqlite3
+*.log
+.DS_Store
+Thumbs.db
+*.bak
+node_modules/
+.idea/
+.vscode/

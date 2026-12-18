@@ -823,6 +823,21 @@ body {
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-icon" style="background:var(--amber-light);color:#b45309">Rs</span>
+            <h3>Collection Expenses</h3>
+          </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table" id="expenses-table">
+              <thead>
+                <tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th></tr>
+              </thead>
+              <tbody id="expenses-body"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       <!-- ============ INVENTORY ============ -->
@@ -1152,13 +1167,22 @@ body {
         <div class="form-group"><label>Rejection Reason</label><input id="pf-reason" placeholder="e.g. Oil stains"></div>
       </div>
       <div class="form-row">
+        <div class="form-group"><label>Bag Type</label><select id="pf-type"><option value="plain">Plain</option><option value="printed">Printed</option><option value="mixed">Mixed</option></select></div>
+        <div class="form-group"><label>Bag Size</label><select id="pf-size"><option value="mixed">Mixed</option><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Quality</label><select id="pf-quality"><option value="good">Good</option><option value="fair">Fair</option><option value="poor">Poor</option></select></div>
+        <div class="form-group"><label>Notes</label><input id="pf-notes" placeholder="Optional notes"></div>
+      </div>
+      <div class="form-row">
         <div class="form-group"><label>Transport Cost (Rs)</label><input id="pf-transport" type="number" value="600"></div>
         <div class="form-group"><label>Sorting Cost (Rs)</label><input id="pf-sorting" type="number" value="700"></div>
       </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Saving will auto-create an inventory batch and record expenses.</p>
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modal-pickup')">Cancel</button>
-      <button class="btn btn-primary" onclick="savePickup()">Save Pickup</button>
+      <button class="btn btn-primary" onclick="savePickup()">Save Pickup &amp; Inspect</button>
     </div>
   </div>
 </div>
@@ -1173,7 +1197,10 @@ body {
         <div class="form-group"><label>Total Bags</label><input id="slf-bags" type="number" value="0"></div>
         <div class="form-group"><label>Total Amount (Rs)</label><input id="slf-amount" type="number" value="0"></div>
       </div>
-      <div class="form-group"><label>Notes</label><input id="slf-notes" placeholder="Optional notes"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Payment Status</label><select id="slf-payment"><option value="paid">Paid</option><option value="pending">Pending</option></select></div>
+        <div class="form-group"><label>Notes</label><input id="slf-notes" placeholder="Optional notes"></div>
+      </div>
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modal-sale')">Cancel</button>
@@ -1225,7 +1252,7 @@ function navigate(page) {
   $('topbar-sub').textContent = sub;
   $('sidebar').classList.remove('open');
   if (page === 'dashboard') loadDashboard();
-  if (page === 'collections') { loadSocieties(); loadPickups(); }
+  if (page === 'collections') { loadSocieties(); loadPickups(); loadExpenses(); }
   if (page === 'inventory') loadInventory();
   if (page === 'buyers') { loadBuyers(); loadSales(); }
 }
@@ -1380,14 +1407,28 @@ async function savePickup() {
     bags_collected: +$('pf-collected').value, bags_reusable: +$('pf-reusable').value,
     bags_rejected: +$('pf-rejected').value, rejection_reason: $('pf-reason').value,
     transport_cost: +$('pf-transport').value, sorting_cost: +$('pf-sorting').value,
+    bag_type: $('pf-type').value, bag_size: $('pf-size').value, quality: $('pf-quality').value,
+    notes: $('pf-notes').value,
   };
   if (!body.bags_collected) { toast('Enter bags collected', 'error'); return; }
+  if (body.bags_reusable > body.bags_collected) { toast('Reusable cannot exceed collected', 'error'); return; }
   try {
     await fetch(API + '/api/pickups', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
     closeModal('modal-pickup');
-    toast('Pickup recorded', 'success');
-    loadPickups(); loadSocieties();
+    const cost = body.transport_cost + body.sorting_cost;
+    toast(`Pickup saved: ${body.bags_reusable} bags to inventory, Rs ${cost} expenses recorded, memory retained`, 'success');
+    loadPickups(); loadSocieties(); loadInventory();
   } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+/* ---------- Expenses ---------- */
+async function loadExpenses() {
+  try {
+    const expenses = await fetch(API + '/api/expenses').then(r => r.json());
+    $('expenses-body').innerHTML = expenses.length ? expenses.map(e =>
+      `<tr><td>${e.expense_date}</td><td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${e.category==='transport'?'var(--blue-light)':'var(--amber-light)'};color:${e.category==='transport'?'var(--blue)':'#b45309'}">${esc(e.category)}</span></td><td>${esc(e.description)}</td><td>${rs(e.amount)}</td></tr>`
+    ).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:30px">No expenses recorded yet.</td></tr>';
+  } catch(e) { console.error(e); }
 }
 
 /* ---------- Inventory ---------- */
@@ -1489,8 +1530,8 @@ async function saveSale() {
   try {
     await fetch(API + '/api/sales', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
     closeModal('modal-sale');
-    toast('Sale recorded', 'success');
-    loadSales(); loadBuyers();
+    toast('Sale recorded, memory retained', 'success');
+    loadSales(); loadBuyers(); loadInventory();
   } catch(e) { toast('Error: ' + e, 'error'); }
 }
 

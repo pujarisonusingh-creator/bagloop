@@ -188,11 +188,27 @@ class PickupIn(BaseModel):
     rejection_reason: str = ""
     transport_cost: float = 600
     sorting_cost: float = 700
+    bag_type: str = "plain"
+    bag_size: str = "mixed"
+    quality: str = "good"
     notes: str = ""
 
 @app.post("/api/pickups")
 def create_pickup(p: PickupIn):
-    pid = db.add_pickup(p.society_id, p.pickup_date, p.bags_collected, p.bags_reusable, p.bags_rejected, p.rejection_reason, p.transport_cost, p.sorting_cost, p.notes)
+    pid = db.add_pickup(
+        p.society_id, p.pickup_date, p.bags_collected, p.bags_reusable,
+        p.bags_rejected, p.rejection_reason, p.transport_cost, p.sorting_cost,
+        p.notes, p.bag_type, p.bag_size, p.quality,
+    )
+    societies = db.get_societies()
+    sname = next((s["name"] for s in societies if s["id"] == p.society_id), "Unknown")
+    yield_pct = round(p.bags_reusable / p.bags_collected * 100) if p.bags_collected > 0 else 0
+    day = p.pickup_date
+    mem.retain(
+        content=f"Pickup from {sname} on {day}: collected {p.bags_collected}, reusable {p.bags_reusable} ({yield_pct}% yield), rejected {p.bags_rejected}. Reason: {p.rejection_reason or 'none'}. Bag type: {p.bag_type}, size: {p.bag_size}. Transport cost Rs {p.transport_cost}, sorting Rs {p.sorting_cost}.",
+        context="Collection result recorded by operator.",
+        metadata={"source": "pickup", "society": sname, "date": day},
+    )
     return {"id": pid, "ok": True}
 
 
@@ -218,6 +234,13 @@ class SaleIn(BaseModel):
 @app.post("/api/sales")
 def create_sale(s: SaleIn):
     sid = db.add_sale(s.buyer_id, s.sale_date, s.total_bags, s.total_amount, s.notes)
+    buyers = db.get_buyers()
+    bname = next((b["name"] for b in buyers if b["id"] == s.buyer_id), "Unknown")
+    mem.retain(
+        content=f"Sale to {bname} on {s.sale_date}: {s.total_bags} bags for Rs {s.total_amount}. Notes: {s.notes or 'none'}.",
+        context="Sale result recorded by operator.",
+        metadata={"source": "sale", "buyer": bname, "date": s.sale_date},
+    )
     return {"id": sid, "ok": True}
 
 

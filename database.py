@@ -362,7 +362,7 @@ def get_pickups(society_id=None):
         """).fetchall()
 
 
-def add_pickup(society_id, pickup_date, bags_collected, bags_reusable, bags_rejected, rejection_reason="", transport_cost=600, sorting_cost=700, notes=""):
+def add_pickup(society_id, pickup_date, bags_collected, bags_reusable, bags_rejected, rejection_reason="", transport_cost=600, sorting_cost=700, notes="", bag_type="plain", bag_size="mixed", quality="good"):
     with get_db() as db:
         db.execute(
             "INSERT INTO pickups (society_id, pickup_date, bags_collected, bags_reusable, bags_rejected, rejection_reason, transport_cost, sorting_cost, notes) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -370,8 +370,27 @@ def add_pickup(society_id, pickup_date, bags_collected, bags_reusable, bags_reje
         )
         pid = db.execute("SELECT last_insert_rowid() as id").fetchone()["id"]
         sname = db.execute("SELECT name FROM societies WHERE id=?", (society_id,)).fetchone()
-        if sname:
-            log_activity("pickup", f"Collected {bags_collected} bags from {sname['name']} ({bags_reusable} reusable)")
+        sn = sname["name"] if sname else "Unknown"
+
+        if bags_reusable > 0:
+            db.execute(
+                "INSERT INTO inventory_batches (pickup_id, bag_type, bag_size, quality, quantity, available) VALUES (?,?,?,?,?,?)",
+                (pid, bag_type, bag_size, quality, bags_reusable, bags_reusable),
+            )
+
+        if transport_cost > 0:
+            db.execute(
+                "INSERT INTO expenses (category, amount, description, expense_date, pickup_id) VALUES (?,?,?,?,?)",
+                ("transport", transport_cost, f"Pickup transport - {sn} {pickup_date}", pickup_date, pid),
+            )
+        if sorting_cost > 0:
+            db.execute(
+                "INSERT INTO expenses (category, amount, description, expense_date, pickup_id) VALUES (?,?,?,?,?)",
+                ("sorting", sorting_cost, f"Sorting labour - {sn} {pickup_date}", pickup_date, pid),
+            )
+
+        yield_pct = round(bags_reusable / bags_collected * 100) if bags_collected > 0 else 0
+        log_activity("pickup", f"Collected {bags_collected} bags from {sn} ({bags_reusable} reusable, {yield_pct}% yield)")
         return pid
 
 

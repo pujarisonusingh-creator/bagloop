@@ -426,17 +426,48 @@ def get_sales():
         """).fetchall()
 
 
-def add_sale(buyer_id, sale_date, total_bags, total_amount, notes=""):
+def get_available_batches():
+    with get_db() as db:
+        return db.execute("""
+            SELECT ib.id, ib.bag_type, ib.bag_size, ib.quality, ib.available,
+                   s.name as society_name, p.pickup_date
+            FROM inventory_batches ib
+            JOIN pickups p ON p.id = ib.pickup_id
+            JOIN societies s ON s.id = p.society_id
+            WHERE ib.available > 0 AND ib.quality != 'unsuitable'
+            ORDER BY ib.created_at
+        """).fetchall()
+
+
+def add_sale(buyer_id, sale_date, total_bags, total_amount, notes="", payment_status="pending", batch_items=None):
     with get_db() as db:
         db.execute(
-            "INSERT INTO sales (buyer_id, sale_date, total_bags, total_amount, notes) VALUES (?,?,?,?,?)",
-            (buyer_id, sale_date, total_bags, total_amount, notes),
+            "INSERT INTO sales (buyer_id, sale_date, total_bags, total_amount, payment_status, notes) VALUES (?,?,?,?,?,?)",
+            (buyer_id, sale_date, total_bags, total_amount, payment_status, notes),
         )
         sid = db.execute("SELECT last_insert_rowid() as id").fetchone()["id"]
+
+        if batch_items:
+            for item in batch_items:
+                bid = item["batch_id"]
+                qty = item["quantity"]
+                ppb = item.get("price_per_bag", 0)
+                batch = db.execute("SELECT available FROM inventory_batches WHERE id=?", (bid,)).fetchone()
+                if not batch or batch["available"] < qty:
+                    raise ValueError(f"Batch {bid} has only {batch['available'] if batch else 0} available, cannot sell {qty}")
+                db.execute("UPDATE inventory_batches SET available = available - ?, sold = sold + ? WHERE id=?", (qty, qty, bid))
+                db.execute("INSERT INTO sale_items (sale_id, batch_id, quantity, price_per_bag) VALUES (?,?,?,?)", (sid, bid, qty, ppb))
+
         bname = db.execute("SELECT name FROM buyers WHERE id=?", (buyer_id,)).fetchone()
         if bname:
             log_activity("sale", f"Sold {total_bags} bags to {bname['name']} for Rs {total_amount}")
         return sid
+
+
+def update_payment_status(sale_id, status):
+    with get_db() as db:
+        db.execute("UPDATE sales SET payment_status=? WHERE id=?", (status, sale_id))
+        log_activity("sale", f"Payment status for sale #{sale_id} updated to {status}")
 
 
 def get_expenses():

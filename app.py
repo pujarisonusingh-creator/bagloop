@@ -224,24 +224,44 @@ def list_sales():
     return db.get_sales()
 
 
+class BatchItem(BaseModel):
+    batch_id: int
+    quantity: int = Field(..., ge=1)
+    price_per_bag: float = Field(0, ge=0)
+
 class SaleIn(BaseModel):
     buyer_id: int
     sale_date: str
     total_bags: int = Field(..., ge=1)
     total_amount: float = Field(..., ge=0)
+    payment_status: str = "pending"
     notes: str = ""
+    batch_items: list[BatchItem] = []
+
+@app.get("/api/inventory/available")
+def available_batches():
+    return db.get_available_batches()
 
 @app.post("/api/sales")
 def create_sale(s: SaleIn):
-    sid = db.add_sale(s.buyer_id, s.sale_date, s.total_bags, s.total_amount, s.notes)
+    items = [{"batch_id": i.batch_id, "quantity": i.quantity, "price_per_bag": i.price_per_bag} for i in s.batch_items] if s.batch_items else None
+    try:
+        sid = db.add_sale(s.buyer_id, s.sale_date, s.total_bags, s.total_amount, s.notes, s.payment_status, items)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
     buyers = db.get_buyers()
     bname = next((b["name"] for b in buyers if b["id"] == s.buyer_id), "Unknown")
     mem.retain(
-        content=f"Sale to {bname} on {s.sale_date}: {s.total_bags} bags for Rs {s.total_amount}. Notes: {s.notes or 'none'}.",
+        content=f"Sale to {bname} on {s.sale_date}: {s.total_bags} bags for Rs {s.total_amount}. Payment: {s.payment_status}. Notes: {s.notes or 'none'}.",
         context="Sale result recorded by operator.",
         metadata={"source": "sale", "buyer": bname, "date": s.sale_date},
     )
     return {"id": sid, "ok": True}
+
+@app.put("/api/sales/{sale_id}/payment")
+def update_payment(sale_id: int, status: str = "paid"):
+    db.update_payment_status(sale_id, status)
+    return {"ok": True}
 
 
 # --- Expenses ---

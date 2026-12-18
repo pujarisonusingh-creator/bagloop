@@ -863,6 +863,11 @@ body {
             <div class="kpi-value" id="inv-sold">0</div>
             <div class="kpi-sub">delivered to buyers</div>
           </div>
+          <div class="kpi" style="border-left: 3px solid var(--danger)">
+            <div class="kpi-label">Unsuitable</div>
+            <div class="kpi-value" id="inv-unsuitable">0</div>
+            <div class="kpi-sub">not sellable</div>
+          </div>
         </div>
 
         <div class="card">
@@ -1191,16 +1196,20 @@ body {
   <div class="modal">
     <div class="modal-hdr"><h3>Record Sale</h3><button class="modal-close" onclick="closeModal('modal-sale')">&times;</button></div>
     <div class="modal-body">
-      <div class="form-group"><label>Buyer</label><select id="slf-buyer"></select></div>
-      <div class="form-group"><label>Date</label><input id="slf-date" type="date"></div>
       <div class="form-row">
-        <div class="form-group"><label>Total Bags</label><input id="slf-bags" type="number" value="0"></div>
-        <div class="form-group"><label>Total Amount (Rs)</label><input id="slf-amount" type="number" value="0"></div>
+        <div class="form-group"><label>Buyer</label><select id="slf-buyer" onchange="updateSaleTotals()"></select></div>
+        <div class="form-group"><label>Date</label><input id="slf-date" type="date"></div>
+      </div>
+      <div class="form-group"><label>Select Inventory to Sell</label><div id="slf-batches" style="max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:8px"></div></div>
+      <div class="form-row">
+        <div class="form-group"><label>Total Bags</label><input id="slf-bags" type="number" value="0" readonly style="background:var(--bg)"></div>
+        <div class="form-group"><label>Total Amount (Rs)</label><input id="slf-amount" type="number" value="0" readonly style="background:var(--bg)"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Payment Status</label><select id="slf-payment"><option value="paid">Paid</option><option value="pending">Pending</option></select></div>
+        <div class="form-group"><label>Payment</label><select id="slf-payment"><option value="paid">Paid</option><option value="pending">Pending</option></select></div>
         <div class="form-group"><label>Notes</label><input id="slf-notes" placeholder="Optional notes"></div>
       </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Sold bags are deducted from selected batches. You cannot sell more than available.</p>
     </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal('modal-sale')">Cancel</button>
@@ -1438,9 +1447,14 @@ async function loadInventory() {
     $('inv-available').textContent = d.stats.available.toLocaleString();
     $('inv-reserved').textContent = d.stats.reserved.toLocaleString();
     $('inv-sold').textContent = d.stats.sold.toLocaleString();
-    $('inv-body').innerHTML = d.batches.length ? d.batches.map(b =>
-      `<tr><td>${esc(b.society_name)}</td><td>${b.pickup_date}</td><td>${esc(b.bag_type)}</td><td>${esc(b.bag_size)}</td><td>${esc(b.quality)}</td><td>${b.quantity}</td><td>${b.available}</td><td>${b.sold}</td></tr>`
-    ).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No inventory batches yet.</td></tr>';
+    $('inv-unsuitable').textContent = d.stats.unsuitable.toLocaleString();
+    $('inv-body').innerHTML = d.batches.length ? d.batches.map(b => {
+      const qc = b.quality === 'good' ? 'var(--accent)' : b.quality === 'fair' ? 'var(--amber)' : 'var(--danger)';
+      const qb = b.quality === 'good' ? 'var(--accent-light)' : b.quality === 'fair' ? 'var(--amber-light)' : 'var(--danger-light)';
+      return `<tr><td>${esc(b.society_name)}</td><td>${b.pickup_date}</td><td>${esc(b.bag_type)}</td><td>${esc(b.bag_size)}</td>
+        <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${qb};color:${qc}">${esc(b.quality)}</span></td>
+        <td>${b.quantity}</td><td style="font-weight:600;color:${b.available > 0 ? 'var(--accent)' : 'var(--muted)'}">${b.available}</td><td>${b.sold}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No inventory batches yet.</td></tr>';
   } catch(e) { console.error(e); }
 }
 
@@ -1509,30 +1523,79 @@ async function loadSales() {
     const sales = await fetch(API + '/api/sales').then(r => r.json());
     $('sales-body').innerHTML = sales.length ? sales.map(s =>
       `<tr><td>${s.sale_date}</td><td>${esc(s.buyer_name)}</td><td>${s.total_bags}</td><td>${rs(s.total_amount)}</td>
-       <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${s.payment_status==='paid'?'var(--accent-light)':'var(--amber-light)'};color:${s.payment_status==='paid'?'var(--accent-dark)':'#b45309'}">${s.payment_status}</span></td></tr>`
+       <td><button onclick="togglePayment(${s.id},'${s.payment_status}')" style="cursor:pointer;border:none;font-size:12px;padding:2px 8px;border-radius:4px;background:${s.payment_status==='paid'?'var(--accent-light)':'var(--amber-light)'};color:${s.payment_status==='paid'?'var(--accent-dark)':'#b45309'}">${s.payment_status}</button></td></tr>`
     ).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">No sales recorded yet.</td></tr>';
   } catch(e) { console.error(e); }
 }
 
-function openSaleModal() {
+let _availBatches = [];
+async function openSaleModal() {
   $('slf-date').value = new Date().toISOString().slice(0,10);
-  $('slf-buyer').innerHTML = _buyers.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  $('slf-buyer').innerHTML = _buyers.map(b => `<option value="${b.id}">${esc(b.name)} (${esc(b.wants)}, ${rs(b.price_per_bag)}/bag)</option>`).join('');
+  _availBatches = await fetch(API + '/api/inventory/available').then(r => r.json());
+  $('slf-batches').innerHTML = _availBatches.length
+    ? _availBatches.map(b => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
+        <input type="checkbox" class="batch-cb" data-bid="${b.id}" data-avail="${b.available}">
+        <span style="flex:1;font-size:13px">${esc(b.society_name)} · ${esc(b.bag_type)} ${esc(b.bag_size)} (${esc(b.quality)}) — <strong>${b.available} avail</strong></span>
+        <input type="number" class="batch-qty" data-bid="${b.id}" min="0" max="${b.available}" value="0" style="width:60px;padding:4px;border:1px solid var(--line);border-radius:4px;font-size:12px" disabled>
+      </div>`).join('')
+    : '<div style="color:var(--muted);font-size:13px;padding:8px 0">No available inventory. Record a pickup first.</div>';
+  document.querySelectorAll('.batch-cb').forEach(cb => {
+    cb.onchange = () => {
+      const qi = document.querySelector(`.batch-qty[data-bid="${cb.dataset.bid}"]`);
+      qi.disabled = !cb.checked;
+      if (!cb.checked) qi.value = 0;
+      else qi.value = qi.max;
+      updateSaleTotals();
+    };
+  });
+  document.querySelectorAll('.batch-qty').forEach(qi => { qi.oninput = updateSaleTotals; });
   $('modal-sale').classList.add('open');
 }
 
+function updateSaleTotals() {
+  let bags = 0, amt = 0;
+  const buyer = _buyers.find(b => b.id === +$('slf-buyer').value);
+  const ppb = buyer ? buyer.price_per_bag : 0;
+  document.querySelectorAll('.batch-cb:checked').forEach(cb => {
+    const qty = +document.querySelector(`.batch-qty[data-bid="${cb.dataset.bid}"]`).value;
+    bags += qty;
+    amt += qty * ppb;
+  });
+  $('slf-bags').value = bags;
+  $('slf-amount').value = amt;
+}
+
 async function saveSale() {
+  const batch_items = [];
+  document.querySelectorAll('.batch-cb:checked').forEach(cb => {
+    const qty = +document.querySelector(`.batch-qty[data-bid="${cb.dataset.bid}"]`).value;
+    if (qty > 0) {
+      const buyer = _buyers.find(b => b.id === +$('slf-buyer').value);
+      batch_items.push({ batch_id: +cb.dataset.bid, quantity: qty, price_per_bag: buyer ? buyer.price_per_bag : 0 });
+    }
+  });
   const body = {
     buyer_id: +$('slf-buyer').value, sale_date: $('slf-date').value,
     total_bags: +$('slf-bags').value, total_amount: +$('slf-amount').value,
-    notes: $('slf-notes').value,
+    payment_status: $('slf-payment').value, notes: $('slf-notes').value,
+    batch_items,
   };
-  if (!body.total_bags) { toast('Enter number of bags', 'error'); return; }
+  if (!body.total_bags) { toast('Select inventory to sell', 'error'); return; }
   try {
-    await fetch(API + '/api/sales', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const r = await fetch(API + '/api/sales', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if (!r.ok) { const e = await r.json(); toast(e.error || 'Error', 'error'); return; }
     closeModal('modal-sale');
-    toast('Sale recorded, memory retained', 'success');
+    toast('Sale recorded, inventory updated, memory retained', 'success');
     loadSales(); loadBuyers(); loadInventory();
   } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+async function togglePayment(saleId, current) {
+  const next = current === 'paid' ? 'pending' : 'paid';
+  await fetch(API + '/api/sales/' + saleId + '/payment?status=' + next, { method: 'PUT' });
+  toast('Payment ' + next, 'success');
+  loadSales();
 }
 
 /* ---------- AI Planner ---------- */

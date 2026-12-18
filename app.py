@@ -1,9 +1,10 @@
-"""BagLoop web app with production security."""
+"""BagLoop web app with production security and SQLite CRUD."""
 
 import os
 import time
 from collections import defaultdict
 from pathlib import Path
+from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
@@ -15,6 +16,7 @@ load_dotenv()
 
 from agent import plan  # noqa: E402
 from memory import Memory  # noqa: E402
+import database as db  # noqa: E402
 
 STATIC = Path(__file__).parent / "static"
 RATE_LIMIT = int(os.getenv("RATE_LIMIT", "30"))
@@ -30,7 +32,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],
     allow_credentials=False,
 )
@@ -52,12 +54,10 @@ async def security_middleware(request: Request, call_next):
     ip = request.client.host if request.client else "unknown"
     if request.url.path.startswith("/api/") and _is_rate_limited(ip):
         return JSONResponse({"error": "Too many requests. Try again in a minute."}, status_code=429)
-
     try:
         response: Response = await call_next(request)
     except Exception:
         return JSONResponse({"error": "Internal server error."}, status_code=500)
-
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-XSS-Protection"] = "1; mode=block"
@@ -71,9 +71,18 @@ async def security_middleware(request: Request, call_next):
     )
     return response
 
+
+# --- Init DB on startup ---
+@app.on_event("startup")
+def startup():
+    db.init_db()
+    db.seed_demo_data()
+
+
 mem = Memory()
 
 
+# --- Static ---
 @app.get("/")
 def home():
     return FileResponse(STATIC / "index.html")
@@ -89,6 +98,161 @@ def status():
     return {"memory": mem.status, "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")}
 
 
+# --- Dashboard ---
+@app.get("/api/dashboard")
+def dashboard():
+    stats = db.get_dashboard_stats()
+    activities = db.get_activities(10)
+    chart = db.get_weekly_chart_data()
+    return {"stats": stats, "activities": activities, "chart": chart}
+
+
+# --- Societies CRUD ---
+@app.get("/api/societies")
+def list_societies():
+    return db.get_societies()
+
+
+class SocietyIn(BaseModel):
+    name: str = Field(..., min_length=2, max_length=200)
+    flats: int = Field(0, ge=0)
+    bags_waiting: int = Field(0, ge=0)
+    area: str = ""
+    contact: str = ""
+    notes: str = ""
+
+@app.post("/api/societies")
+def create_society(s: SocietyIn):
+    try:
+        sid = db.add_society(s.name, s.flats, s.bags_waiting, s.area, s.contact, s.notes)
+        return {"id": sid, "ok": True}
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+@app.put("/api/societies/{sid}")
+def edit_society(sid: int, s: SocietyIn):
+    db.update_society(sid, name=s.name, flats=s.flats, bags_waiting=s.bags_waiting, area=s.area, contact=s.contact, notes=s.notes)
+    return {"ok": True}
+
+@app.delete("/api/societies/{sid}")
+def remove_society(sid: int):
+    db.delete_society(sid)
+    return {"ok": True}
+
+
+# --- Buyers CRUD ---
+@app.get("/api/buyers")
+def list_buyers():
+    return db.get_buyers()
+
+
+class BuyerIn(BaseModel):
+    name: str = Field(..., min_length=2, max_length=200)
+    wants: str = ""
+    price_per_bag: float = Field(0, ge=0)
+    location: str = ""
+    contact: str = ""
+    notes: str = ""
+
+@app.post("/api/buyers")
+def create_buyer(b: BuyerIn):
+    try:
+        bid = db.add_buyer(b.name, b.wants, b.price_per_bag, b.location, b.contact, b.notes)
+        return {"id": bid, "ok": True}
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+@app.put("/api/buyers/{bid}")
+def edit_buyer(bid: int, b: BuyerIn):
+    db.update_buyer(bid, name=b.name, wants=b.wants, price_per_bag=b.price_per_bag, location=b.location, contact=b.contact, notes=b.notes)
+    return {"ok": True}
+
+@app.delete("/api/buyers/{bid}")
+def remove_buyer(bid: int):
+    db.delete_buyer(bid)
+    return {"ok": True}
+
+
+# --- Pickups ---
+@app.get("/api/pickups")
+def list_pickups(society_id: Optional[int] = None):
+    return db.get_pickups(society_id)
+
+
+class PickupIn(BaseModel):
+    society_id: int
+    pickup_date: str
+    bags_collected: int = Field(..., ge=0)
+    bags_reusable: int = Field(..., ge=0)
+    bags_rejected: int = Field(0, ge=0)
+    rejection_reason: str = ""
+    transport_cost: float = 600
+    sorting_cost: float = 700
+    notes: str = ""
+
+@app.post("/api/pickups")
+def create_pickup(p: PickupIn):
+    pid = db.add_pickup(p.society_id, p.pickup_date, p.bags_collected, p.bags_reusable, p.bags_rejected, p.rejection_reason, p.transport_cost, p.sorting_cost, p.notes)
+    return {"id": pid, "ok": True}
+
+
+# --- Inventory ---
+@app.get("/api/inventory")
+def list_inventory():
+    return {"batches": db.get_inventory(), "stats": db.get_inventory_stats()}
+
+
+# --- Sales ---
+@app.get("/api/sales")
+def list_sales():
+    return db.get_sales()
+
+
+class SaleIn(BaseModel):
+    buyer_id: int
+    sale_date: str
+    total_bags: int = Field(..., ge=1)
+    total_amount: float = Field(..., ge=0)
+    notes: str = ""
+
+@app.post("/api/sales")
+def create_sale(s: SaleIn):
+    sid = db.add_sale(s.buyer_id, s.sale_date, s.total_bags, s.total_amount, s.notes)
+    return {"id": sid, "ok": True}
+
+
+# --- Expenses ---
+@app.get("/api/expenses")
+def list_expenses():
+    return db.get_expenses()
+
+
+class ExpenseIn(BaseModel):
+    category: str = Field(..., min_length=2, max_length=100)
+    amount: float = Field(..., ge=0)
+    description: str = ""
+    expense_date: str = ""
+
+@app.post("/api/expenses")
+def create_expense(e: ExpenseIn):
+    db.add_expense(e.category, e.amount, e.description, e.expense_date)
+    return {"ok": True}
+
+
+# --- Activities ---
+@app.get("/api/activities")
+def list_activities():
+    return db.get_activities(50)
+
+
+# --- Demo data management ---
+@app.delete("/api/demo-data")
+def clear_demo():
+    db.delete_demo_data()
+    return {"ok": True, "message": "Demo data cleared. You can now enter real business data."}
+
+
+# --- AI Planner ---
 @app.get("/api/plan")
 def get_plan(memory: str = "on"):
     return JSONResponse(plan(use_memory=(memory == "on"), mem=mem))
@@ -97,10 +261,8 @@ def get_plan(memory: str = "on"):
 class Outcome(BaseModel):
     text: str = Field(..., min_length=5, max_length=2000)
 
-
 @app.post("/api/outcome")
 def record_outcome(outcome: Outcome):
-    """A person records what actually happened. It goes straight into memory."""
     ok = mem.retain(
         content=outcome.text,
         context="Outcome recorded by the BagLoop operator after a pickup or a sale.",
@@ -111,7 +273,6 @@ def record_outcome(outcome: Outcome):
 
 @app.get("/api/ask")
 def ask(q: str = ""):
-    """Ask memory a question directly. Uses Hindsight reflect."""
     if not q or len(q) > 500:
         return {"question": q, "answer": "[Please provide a question under 500 characters.]"}
     return {"question": q, "answer": mem.reflect(q) or "[No answer from memory.]"}

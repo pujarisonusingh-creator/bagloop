@@ -525,6 +525,61 @@ body {
   font-size: 12px; color: var(--subtle); line-height: 1.6;
 }
 .page-footer a { color: var(--accent); text-decoration: none; }
+
+/* Modal */
+.modal-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,.4); z-index: 300;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--surface); border-radius: var(--radius-lg);
+  box-shadow: 0 20px 60px rgba(0,0,0,.2);
+  width: 90%; max-width: 480px; max-height: 90vh; overflow-y: auto;
+}
+.modal-hdr {
+  padding: 18px 20px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-hdr h3 { font-size: 16px; font-weight: 700; color: var(--ink); }
+.modal-close {
+  background: none; border: none; font-size: 20px;
+  color: var(--muted); cursor: pointer; padding: 4px;
+}
+.modal-close:hover { color: var(--ink); }
+.modal-body { padding: 20px; }
+.form-group { margin-bottom: 14px; }
+.form-group label {
+  display: block; font-size: 12px; font-weight: 600;
+  color: var(--muted); text-transform: uppercase;
+  letter-spacing: .04em; margin-bottom: 6px;
+}
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; font-family: inherit; font-size: 14px;
+  padding: 10px 14px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(5,150,105,.1);
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.modal-actions {
+  padding: 16px 20px; border-top: 1px solid var(--line);
+  display: flex; gap: 10px; justify-content: flex-end;
+}
+.btn-danger {
+  background: var(--danger); color: white;
+  box-shadow: var(--shadow-sm);
+}
+.btn-danger:hover { background: #dc2626; }
+.confirm-bar {
+  padding: 12px 20px; background: var(--danger-light);
+  border-radius: 8px; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: var(--danger);
+}
 </style>
 </head>
 <body>
@@ -733,16 +788,21 @@ body {
           <p>Manage apartment societies and record bag pickups.</p>
         </div>
 
+        <div class="btn-row" style="margin-bottom:16px">
+          <button class="btn btn-primary" onclick="openSocietyModal()">+ Add Society</button>
+          <button class="btn btn-outline" onclick="openPickupModal()">+ Record Pickup</button>
+        </div>
+
         <div class="card">
           <div class="card-hdr">
             <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#9736;</div>
             <h3>Apartment Societies</h3>
-            <span class="card-badge" style="background:var(--accent-light);color:var(--accent-dark)" id="society-count">4 societies</span>
+            <span class="card-badge" style="background:var(--accent-light);color:var(--accent-dark)" id="society-count">0</span>
           </div>
           <div class="card-body" style="padding:0;overflow-x:auto">
-            <table class="data-table" id="societies-table">
+            <table class="data-table">
               <thead>
-                <tr><th>Society</th><th>Flats</th><th>Bags Waiting</th><th>Est. Yield</th><th>Status</th></tr>
+                <tr><th>Society</th><th>Area</th><th>Flats</th><th>Bags Waiting</th><th>Pickups</th><th>Yield</th><th></th></tr>
               </thead>
               <tbody id="societies-body"></tbody>
             </table>
@@ -754,13 +814,13 @@ body {
             <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128666;</div>
             <h3>Collection History</h3>
           </div>
-          <div class="card-body">
-            <div class="empty-state" style="padding:30px 10px">
-              <div class="empty-icon">&#128230;</div>
-              <h3>No collections recorded yet</h3>
-              <p>When you record pickups, they will appear here with quantities, rejection rates, and costs.</p>
-              <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 4</span>
-            </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table" id="pickups-table">
+              <thead>
+                <tr><th>Date</th><th>Society</th><th>Collected</th><th>Reusable</th><th>Rejected</th><th>Yield</th><th>Cost</th></tr>
+              </thead>
+              <tbody id="pickups-body"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -775,18 +835,18 @@ body {
         <div class="kpi-row">
           <div class="kpi accent">
             <div class="kpi-label">Available</div>
-            <div class="kpi-value">0</div>
+            <div class="kpi-value" id="inv-available">0</div>
             <div class="kpi-sub">bags ready to sell</div>
           </div>
           <div class="kpi blue">
             <div class="kpi-label">Reserved</div>
-            <div class="kpi-value">0</div>
+            <div class="kpi-value" id="inv-reserved">0</div>
             <div class="kpi-sub">committed to buyers</div>
           </div>
           <div class="kpi amber">
-            <div class="kpi-label">Unsuitable</div>
-            <div class="kpi-value">0</div>
-            <div class="kpi-sub">for scrap only</div>
+            <div class="kpi-label">Sold</div>
+            <div class="kpi-value" id="inv-sold">0</div>
+            <div class="kpi-sub">delivered to buyers</div>
           </div>
         </div>
 
@@ -795,13 +855,13 @@ body {
             <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#9744;</div>
             <h3>Inventory Batches</h3>
           </div>
-          <div class="card-body">
-            <div class="empty-state">
-              <div class="empty-icon">&#128230;</div>
-              <h3>No inventory yet</h3>
-              <p>Inventory batches are created when collections pass inspection. Record a pickup first, then inspect the bags.</p>
-              <span class="btn btn-outline" style="opacity:.5;cursor:default">Coming in Stage 5</span>
-            </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr><th>Source</th><th>Date</th><th>Type</th><th>Size</th><th>Quality</th><th>Qty</th><th>Available</th><th>Sold</th></tr>
+              </thead>
+              <tbody id="inv-body"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -813,18 +873,38 @@ body {
           <p>Local shops that buy reusable paper bags.</p>
         </div>
 
+        <div class="btn-row" style="margin-bottom:16px">
+          <button class="btn btn-primary" onclick="openBuyerModal()">+ Add Buyer</button>
+          <button class="btn btn-outline" onclick="openSaleModal()">+ Record Sale</button>
+        </div>
+
         <div class="card">
           <div class="card-hdr">
             <div class="card-hdr-icon" style="background:var(--purple-light);color:var(--purple)">&#9825;</div>
             <h3>Registered Buyers</h3>
-            <span class="card-badge" style="background:var(--purple-light);color:var(--purple)" id="buyer-count">4 buyers</span>
+            <span class="card-badge" style="background:var(--purple-light);color:var(--purple)" id="buyer-count">0</span>
           </div>
           <div class="card-body" style="padding:0;overflow-x:auto">
-            <table class="data-table" id="buyers-table">
+            <table class="data-table">
               <thead>
-                <tr><th>Shop</th><th>Wants</th><th>Price/Bag</th><th>Total Bought</th><th>Notes</th></tr>
+                <tr><th>Shop</th><th>Location</th><th>Wants</th><th>Price/Bag</th><th>Total Bought</th><th>Total Spent</th><th></th></tr>
               </thead>
               <tbody id="buyers-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#8377;</div>
+            <h3>Sales History</h3>
+          </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr><th>Date</th><th>Buyer</th><th>Bags</th><th>Amount</th><th>Payment</th></tr>
+              </thead>
+              <tbody id="sales-body"></tbody>
             </table>
           </div>
         </div>
@@ -1016,11 +1096,98 @@ body {
   </div><!-- /main -->
 </div><!-- /app -->
 
+<!-- Modals -->
+<div class="modal-overlay" id="modal-society">
+  <div class="modal">
+    <div class="modal-hdr"><h3 id="society-modal-title">Add Society</h3><button class="modal-close" onclick="closeModal('modal-society')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Name</label><input id="sf-name" placeholder="e.g. Palm Gardens"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Flats</label><input id="sf-flats" type="number" value="0"></div>
+        <div class="form-group"><label>Bags Waiting</label><input id="sf-bags" type="number" value="0"></div>
+      </div>
+      <div class="form-group"><label>Area</label><input id="sf-area" placeholder="e.g. Madhapur"></div>
+      <div class="form-group"><label>Notes</label><input id="sf-notes" placeholder="Optional notes"></div>
+      <input type="hidden" id="sf-id">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-society')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSociety()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-buyer">
+  <div class="modal">
+    <div class="modal-hdr"><h3 id="buyer-modal-title">Add Buyer</h3><button class="modal-close" onclick="closeModal('modal-buyer')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Shop Name</label><input id="bf-name" placeholder="e.g. Fresh Mart"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Wants</label><input id="bf-wants" placeholder="e.g. medium bags"></div>
+        <div class="form-group"><label>Price per Bag (Rs)</label><input id="bf-price" type="number" step="0.5" value="3"></div>
+      </div>
+      <div class="form-group"><label>Location</label><input id="bf-location" placeholder="e.g. Ameerpet"></div>
+      <div class="form-group"><label>Notes</label><input id="bf-notes" placeholder="Optional notes"></div>
+      <input type="hidden" id="bf-id">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-buyer')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveBuyer()">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-pickup">
+  <div class="modal">
+    <div class="modal-hdr"><h3>Record Pickup</h3><button class="modal-close" onclick="closeModal('modal-pickup')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Society</label><select id="pf-society"></select></div>
+      <div class="form-group"><label>Date</label><input id="pf-date" type="date"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Bags Collected</label><input id="pf-collected" type="number" value="0"></div>
+        <div class="form-group"><label>Bags Reusable</label><input id="pf-reusable" type="number" value="0"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Bags Rejected</label><input id="pf-rejected" type="number" value="0"></div>
+        <div class="form-group"><label>Rejection Reason</label><input id="pf-reason" placeholder="e.g. Oil stains"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Transport Cost (Rs)</label><input id="pf-transport" type="number" value="600"></div>
+        <div class="form-group"><label>Sorting Cost (Rs)</label><input id="pf-sorting" type="number" value="700"></div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-pickup')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePickup()">Save Pickup</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-sale">
+  <div class="modal">
+    <div class="modal-hdr"><h3>Record Sale</h3><button class="modal-close" onclick="closeModal('modal-sale')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Buyer</label><select id="slf-buyer"></select></div>
+      <div class="form-group"><label>Date</label><input id="slf-date" type="date"></div>
+      <div class="form-row">
+        <div class="form-group"><label>Total Bags</label><input id="slf-bags" type="number" value="0"></div>
+        <div class="form-group"><label>Total Amount (Rs)</label><input id="slf-amount" type="number" value="0"></div>
+      </div>
+      <div class="form-group"><label>Notes</label><input id="slf-notes" placeholder="Optional notes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('modal-sale')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveSale()">Save Sale</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-container" id="toasts"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const API = '';
+let _societies = [], _buyers = [];
 
 /* ---------- Toast ---------- */
 function toast(msg, type = 'info') {
@@ -1030,6 +1197,12 @@ function toast(msg, type = 'info') {
   $('toasts').appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
+
+/* ---------- Helpers ---------- */
+const esc = s => s ? String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
+const rs = n => '₹' + Number(n).toLocaleString('en-IN');
+
+function closeModal(id) { $(id).classList.remove('open'); }
 
 /* ---------- Router ---------- */
 const pages = ['dashboard','collections','inventory','buyers','planner','memory','reports'];
@@ -1045,28 +1218,19 @@ const titles = {
 
 function navigate(page) {
   if (!pages.includes(page)) page = 'dashboard';
-  pages.forEach(p => {
-    $('page-' + p).classList.toggle('active', p === page);
-  });
-  document.querySelectorAll('.sidebar-nav a').forEach(a => {
-    a.classList.toggle('active', a.dataset.page === page);
-  });
+  pages.forEach(p => $('page-' + p).classList.toggle('active', p === page));
+  document.querySelectorAll('.sidebar-nav a').forEach(a => a.classList.toggle('active', a.dataset.page === page));
   const [title, sub] = titles[page];
   $('topbar-title').textContent = title;
   $('topbar-sub').textContent = sub;
-
-  // Close mobile sidebar
   $('sidebar').classList.remove('open');
+  if (page === 'dashboard') loadDashboard();
+  if (page === 'collections') { loadSocieties(); loadPickups(); }
+  if (page === 'inventory') loadInventory();
+  if (page === 'buyers') { loadBuyers(); loadSales(); }
 }
 
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
-document.querySelectorAll('.sidebar-nav a').forEach(a => {
-  a.addEventListener('click', e => {
-    // Let hash change handle it
-  });
-});
-
-// Mobile toggle
 $('sidebarToggle').onclick = () => $('sidebar').classList.toggle('open');
 $('overlay').onclick = () => $('sidebar').classList.remove('open');
 
@@ -1080,50 +1244,255 @@ fetch(API + '/api/status').then(r => r.json()).then(s => {
   $('mem-connection').style.color = ok ? 'var(--accent)' : 'var(--danger)';
 });
 
-/* ---------- Seed data for tables ---------- */
-const societies = [
-  { name: 'Sunrise Residency', flats: 180, bags: 420, yield: '82%', status: 'High yield' },
-  { name: 'Green Valley Apartments', flats: 240, bags: 510, yield: '~29%', status: 'Low yield' },
-  { name: 'Lake View Enclave', flats: 120, bags: 260, yield: '62%', status: 'Medium' },
-  { name: 'Mehdipatnam Heights', flats: 90, bags: 150, yield: 'Unknown', status: 'Far away' },
-];
-const buyers = [
-  { name: 'Sharma Bakery', wants: 'Small & medium bags', price: '₹3/bag', bought: '-', notes: 'No printed bags' },
-  { name: 'Krishna Boutique', wants: 'Medium bags with handles', price: '₹4/bag', bought: '-', notes: 'Medium only' },
-  { name: 'Lakshmi Vegetables', wants: 'Any size', price: '₹2/bag', bought: '-', notes: 'Accepts everything' },
-  { name: 'New Modern Kirana', wants: 'Large bags', price: '₹3/bag', bought: '-', notes: 'Slow payer' },
-];
+/* ---------- Dashboard ---------- */
+let weeklyChart = null;
+async function loadDashboard() {
+  try {
+    const d = await fetch(API + '/api/dashboard').then(r => r.json());
+    const s = d.stats;
+    $('kpi-collected').textContent = s.collected.toLocaleString();
+    $('kpi-reusable').textContent = s.reusable.toLocaleString();
+    $('kpi-rejected').textContent = s.rejected.toLocaleString();
+    $('kpi-sold').textContent = s.sold.toLocaleString();
+    $('kpi-revenue').textContent = rs(s.revenue);
+    $('kpi-expenses').textContent = rs(s.expenses);
+    $('kpi-profit').textContent = rs(s.profit);
+    $('kpi-profit').style.color = s.profit >= 0 ? 'var(--accent)' : 'var(--danger)';
+    $('kpi-yield').textContent = s.yield_rate + '%';
 
-$('societies-body').innerHTML = societies.map(s =>
-  `<tr><td><strong>${s.name}</strong></td><td>${s.flats}</td><td>${s.bags}</td><td>${s.yield}</td>
-   <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${s.yield==='82%'?'var(--accent-light)':s.yield==='~29%'?'var(--danger-light)':'#f1f5f9'};color:${s.yield==='82%'?'var(--accent-dark)':s.yield==='~29%'?'var(--danger)':'var(--muted)'}">${s.status}</span></td></tr>`
-).join('');
-
-$('buyers-body').innerHTML = buyers.map(b =>
-  `<tr><td><strong>${b.name}</strong></td><td>${b.wants}</td><td>${b.price}</td><td>${b.bought}</td><td style="color:var(--muted);font-size:12px">${b.notes}</td></tr>`
-).join('');
-
-/* ---------- Dashboard chart ---------- */
-try {
-  new Chart($('chart-weekly'), {
-    type: 'bar',
-    data: {
-      labels: ['Oct W1', 'Oct W2', 'Oct W3', 'Oct W4', 'Nov W1', 'Nov W2', 'Nov W3'],
-      datasets: [
-        { label: 'Collected', data: [0,480,780,1030,660,695,0], backgroundColor: 'rgba(5,150,105,.2)', borderColor: 'var(--accent)', borderWidth: 1.5, borderRadius: 4 },
-        { label: 'Reusable', data: [0,140,540,710,235,515,0], backgroundColor: 'rgba(59,130,246,.2)', borderColor: 'var(--blue)', borderWidth: 1.5, borderRadius: 4 },
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16, font: { size: 12, family: 'Inter' } } } },
-      scales: {
-        x: { grid: { display: false }, ticks: { font: { size: 11, family: 'Inter' } } },
-        y: { beginAtZero: true, grid: { color: 'var(--line)' }, ticks: { font: { size: 11, family: 'Inter' } } }
-      }
+    // Activities
+    if (d.activities.length) {
+      $('dash-activity').innerHTML = d.activities.map(a => {
+        const colors = { pickup: 'var(--accent)', sale: 'var(--blue)', expense: 'var(--amber)', buyer: 'var(--purple)', society: 'var(--accent)', system: 'var(--muted)' };
+        return `<div class="activity-item"><div class="activity-dot" style="background:${colors[a.type]||'var(--muted)'}"></div><div><div class="activity-text">${esc(a.description)}</div><div class="activity-time">${a.created_at}</div></div></div>`;
+      }).join('');
     }
-  });
-} catch(e) {}
+
+    // Weekly chart
+    if (d.chart.length) {
+      const labels = d.chart.map(r => r.week);
+      const collected = d.chart.map(r => r.collected);
+      const reusable = d.chart.map(r => r.reusable);
+      if (weeklyChart) weeklyChart.destroy();
+      weeklyChart = new Chart($('chart-weekly'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Collected', data: collected, backgroundColor: 'rgba(5,150,105,.2)', borderColor: '#059669', borderWidth: 1.5, borderRadius: 4 },
+            { label: 'Reusable', data: reusable, backgroundColor: 'rgba(59,130,246,.2)', borderColor: '#3b82f6', borderWidth: 1.5, borderRadius: 4 },
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 16, font: { size: 12, family: 'Inter' } } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 11, family: 'Inter' } } },
+            y: { beginAtZero: true, ticks: { font: { size: 11, family: 'Inter' } } }
+          }
+        }
+      });
+    }
+  } catch(e) { console.error('Dashboard load error:', e); }
+}
+
+/* ---------- Societies ---------- */
+async function loadSocieties() {
+  try {
+    _societies = await fetch(API + '/api/societies').then(r => r.json());
+    $('society-count').textContent = _societies.length + ' societies';
+    $('societies-body').innerHTML = _societies.length ? _societies.map(s => {
+      const yc = s.yield_rate > 70 ? 'var(--accent)' : s.yield_rate < 40 ? 'var(--danger)' : 'var(--amber)';
+      const yb = s.yield_rate > 70 ? 'var(--accent-light)' : s.yield_rate < 40 ? 'var(--danger-light)' : 'var(--amber-light)';
+      return `<tr>
+        <td><strong>${esc(s.name)}</strong></td>
+        <td style="color:var(--muted)">${esc(s.area)}</td>
+        <td>${s.flats}</td><td>${s.bags_waiting}</td>
+        <td>${s.pickup_count}</td>
+        <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${yb};color:${yc}">${s.yield_rate}%</span></td>
+        <td>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px" onclick="editSociety(${s.id})">Edit</button>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;color:var(--danger)" onclick="deleteSociety(${s.id},'${esc(s.name)}')">Del</button>
+        </td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">No societies yet. Click "+ Add Society" to get started.</td></tr>';
+  } catch(e) { console.error(e); }
+}
+
+function openSocietyModal(s) {
+  $('society-modal-title').textContent = s ? 'Edit Society' : 'Add Society';
+  $('sf-id').value = s ? s.id : '';
+  $('sf-name').value = s ? s.name : '';
+  $('sf-flats').value = s ? s.flats : 0;
+  $('sf-bags').value = s ? s.bags_waiting : 0;
+  $('sf-area').value = s ? s.area : '';
+  $('sf-notes').value = s ? s.notes : '';
+  $('modal-society').classList.add('open');
+}
+
+function editSociety(id) {
+  const s = _societies.find(x => x.id === id);
+  if (s) openSocietyModal(s);
+}
+
+async function saveSociety() {
+  const id = $('sf-id').value;
+  const body = { name: $('sf-name').value, flats: +$('sf-flats').value, bags_waiting: +$('sf-bags').value, area: $('sf-area').value, notes: $('sf-notes').value };
+  if (!body.name) { toast('Name is required', 'error'); return; }
+  try {
+    const url = id ? API + '/api/societies/' + id : API + '/api/societies';
+    const method = id ? 'PUT' : 'POST';
+    await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    closeModal('modal-society');
+    toast(id ? 'Society updated' : 'Society added', 'success');
+    loadSocieties();
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+async function deleteSociety(id, name) {
+  if (!confirm('Delete ' + name + '? This cannot be undone.')) return;
+  await fetch(API + '/api/societies/' + id, { method: 'DELETE' });
+  toast('Society deleted', 'success');
+  loadSocieties();
+}
+
+/* ---------- Pickups ---------- */
+async function loadPickups() {
+  try {
+    const pickups = await fetch(API + '/api/pickups').then(r => r.json());
+    $('pickups-body').innerHTML = pickups.length ? pickups.map(p => {
+      const y = p.bags_collected > 0 ? Math.round(p.bags_reusable / p.bags_collected * 100) : 0;
+      const cost = p.transport_cost + p.sorting_cost;
+      return `<tr><td>${p.pickup_date}</td><td>${esc(p.society_name)}</td><td>${p.bags_collected}</td><td>${p.bags_reusable}</td><td>${p.bags_rejected}</td><td>${y}%</td><td>${rs(cost)}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">No pickups recorded yet.</td></tr>';
+  } catch(e) { console.error(e); }
+}
+
+function openPickupModal() {
+  $('pf-date').value = new Date().toISOString().slice(0,10);
+  $('pf-society').innerHTML = _societies.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('modal-pickup').classList.add('open');
+}
+
+async function savePickup() {
+  const body = {
+    society_id: +$('pf-society').value, pickup_date: $('pf-date').value,
+    bags_collected: +$('pf-collected').value, bags_reusable: +$('pf-reusable').value,
+    bags_rejected: +$('pf-rejected').value, rejection_reason: $('pf-reason').value,
+    transport_cost: +$('pf-transport').value, sorting_cost: +$('pf-sorting').value,
+  };
+  if (!body.bags_collected) { toast('Enter bags collected', 'error'); return; }
+  try {
+    await fetch(API + '/api/pickups', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    closeModal('modal-pickup');
+    toast('Pickup recorded', 'success');
+    loadPickups(); loadSocieties();
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+/* ---------- Inventory ---------- */
+async function loadInventory() {
+  try {
+    const d = await fetch(API + '/api/inventory').then(r => r.json());
+    $('inv-available').textContent = d.stats.available.toLocaleString();
+    $('inv-reserved').textContent = d.stats.reserved.toLocaleString();
+    $('inv-sold').textContent = d.stats.sold.toLocaleString();
+    $('inv-body').innerHTML = d.batches.length ? d.batches.map(b =>
+      `<tr><td>${esc(b.society_name)}</td><td>${b.pickup_date}</td><td>${esc(b.bag_type)}</td><td>${esc(b.bag_size)}</td><td>${esc(b.quality)}</td><td>${b.quantity}</td><td>${b.available}</td><td>${b.sold}</td></tr>`
+    ).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:30px">No inventory batches yet.</td></tr>';
+  } catch(e) { console.error(e); }
+}
+
+/* ---------- Buyers ---------- */
+async function loadBuyers() {
+  try {
+    _buyers = await fetch(API + '/api/buyers').then(r => r.json());
+    $('buyer-count').textContent = _buyers.length + ' buyers';
+    $('buyers-body').innerHTML = _buyers.length ? _buyers.map(b =>
+      `<tr>
+        <td><strong>${esc(b.name)}</strong></td>
+        <td style="color:var(--muted)">${esc(b.location)}</td>
+        <td>${esc(b.wants)}</td>
+        <td>${rs(b.price_per_bag)}/bag</td>
+        <td>${b.total_bought}</td>
+        <td>${rs(b.total_spent)}</td>
+        <td>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px" onclick="editBuyer(${b.id})">Edit</button>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;color:var(--danger)" onclick="deleteBuyer(${b.id},'${esc(b.name)}')">Del</button>
+        </td>
+      </tr>`
+    ).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:30px">No buyers yet. Click "+ Add Buyer" to get started.</td></tr>';
+  } catch(e) { console.error(e); }
+}
+
+function openBuyerModal(b) {
+  $('buyer-modal-title').textContent = b ? 'Edit Buyer' : 'Add Buyer';
+  $('bf-id').value = b ? b.id : '';
+  $('bf-name').value = b ? b.name : '';
+  $('bf-wants').value = b ? b.wants : '';
+  $('bf-price').value = b ? b.price_per_bag : 3;
+  $('bf-location').value = b ? b.location : '';
+  $('bf-notes').value = b ? b.notes : '';
+  $('modal-buyer').classList.add('open');
+}
+
+function editBuyer(id) {
+  const b = _buyers.find(x => x.id === id);
+  if (b) openBuyerModal(b);
+}
+
+async function saveBuyer() {
+  const id = $('bf-id').value;
+  const body = { name: $('bf-name').value, wants: $('bf-wants').value, price_per_bag: +$('bf-price').value, location: $('bf-location').value, notes: $('bf-notes').value };
+  if (!body.name) { toast('Name is required', 'error'); return; }
+  try {
+    const url = id ? API + '/api/buyers/' + id : API + '/api/buyers';
+    const method = id ? 'PUT' : 'POST';
+    await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    closeModal('modal-buyer');
+    toast(id ? 'Buyer updated' : 'Buyer added', 'success');
+    loadBuyers();
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+async function deleteBuyer(id, name) {
+  if (!confirm('Delete ' + name + '? This cannot be undone.')) return;
+  await fetch(API + '/api/buyers/' + id, { method: 'DELETE' });
+  toast('Buyer deleted', 'success');
+  loadBuyers();
+}
+
+/* ---------- Sales ---------- */
+async function loadSales() {
+  try {
+    const sales = await fetch(API + '/api/sales').then(r => r.json());
+    $('sales-body').innerHTML = sales.length ? sales.map(s =>
+      `<tr><td>${s.sale_date}</td><td>${esc(s.buyer_name)}</td><td>${s.total_bags}</td><td>${rs(s.total_amount)}</td>
+       <td><span style="font-size:12px;padding:2px 8px;border-radius:4px;background:${s.payment_status==='paid'?'var(--accent-light)':'var(--amber-light)'};color:${s.payment_status==='paid'?'var(--accent-dark)':'#b45309'}">${s.payment_status}</span></td></tr>`
+    ).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px">No sales recorded yet.</td></tr>';
+  } catch(e) { console.error(e); }
+}
+
+function openSaleModal() {
+  $('slf-date').value = new Date().toISOString().slice(0,10);
+  $('slf-buyer').innerHTML = _buyers.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  $('modal-sale').classList.add('open');
+}
+
+async function saveSale() {
+  const body = {
+    buyer_id: +$('slf-buyer').value, sale_date: $('slf-date').value,
+    total_bags: +$('slf-bags').value, total_amount: +$('slf-amount').value,
+    notes: $('slf-notes').value,
+  };
+  if (!body.total_bags) { toast('Enter number of bags', 'error'); return; }
+  try {
+    await fetch(API + '/api/sales', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    closeModal('modal-sale');
+    toast('Sale recorded', 'success');
+    loadSales(); loadBuyers();
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
 
 /* ---------- AI Planner ---------- */
 $('run-plan').onclick = async () => {
@@ -1146,10 +1515,10 @@ $('run-plan').onclick = async () => {
     $('plan-on').textContent = on.plan;
     if (on.memory_count) {
       $('memcount').textContent = on.memory_count + ' memories used';
-      $('mems').innerHTML = on.memories.map(m => '<li>' + m.replace(/</g, '&lt;') + '</li>').join('');
+      $('mems').innerHTML = on.memories.map(m => '<li>' + esc(m) + '</li>').join('');
       $('memwrap').hidden = false;
     }
-    toast('Plans generated successfully', 'success');
+    toast('Plans generated', 'success');
   } catch (e) {
     $('plan-off').classList.remove('loading');
     $('plan-on').classList.remove('loading');
@@ -1165,7 +1534,6 @@ $('clear-plan').onclick = () => {
   $('plan-off').textContent = 'Press "Plan this week" to generate a plan without any historical context.';
   $('plan-on').textContent = 'Press "Plan this week" to see how recalled memories change the plan.';
   $('memwrap').hidden = true;
-  $('omsg').textContent = '';
 };
 
 /* ---------- Outcome ---------- */
@@ -1175,27 +1543,15 @@ $('save-outcome').onclick = async () => {
   $('save-outcome').disabled = true;
   $('omsg').textContent = 'Retaining…';
   try {
-    const r = await fetch(API + '/api/outcome', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
-    }).then(r => r.json());
-    if (r.retained) {
-      $('omsg').textContent = '';
-      toast('Retained! Plan will reflect this next time.', 'success');
-    } else {
-      $('omsg').textContent = 'Could not retain: ' + r.memory;
-      toast('Retain failed', 'error');
-    }
-  } catch (e) {
-    $('omsg').textContent = 'Error: ' + e;
-    toast('Network error', 'error');
-  }
+    const r = await fetch(API + '/api/outcome', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ text }) }).then(r => r.json());
+    if (r.retained) { $('omsg').textContent = ''; toast('Retained! Plan will reflect this next time.', 'success'); }
+    else { $('omsg').textContent = 'Could not retain: ' + r.memory; toast('Retain failed', 'error'); }
+  } catch (e) { $('omsg').textContent = 'Error: ' + e; toast('Network error', 'error'); }
   $('otext').value = '';
   $('save-outcome').disabled = false;
 };
 
-/* ---------- Memory Centre: Ask ---------- */
+/* ---------- Memory Centre ---------- */
 $('ask-btn').onclick = async () => {
   const q = $('ask-input').value.trim();
   if (!q) return;
@@ -1207,42 +1563,25 @@ $('ask-btn').onclick = async () => {
     $('ask-answer').classList.remove('loading');
     $('ask-answer').textContent = r.answer;
     toast('Reflect complete', 'success');
-  } catch (e) {
-    $('ask-answer').classList.remove('loading');
-    $('ask-answer').textContent = 'Error: ' + e;
-    toast('Reflect failed', 'error');
-  }
+  } catch (e) { $('ask-answer').classList.remove('loading'); $('ask-answer').textContent = 'Error: ' + e; }
   $('ask-btn').disabled = false;
 };
+$('ask-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('ask-btn').click(); });
 
-$('ask-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('ask-btn').click();
-});
-
-/* ---------- Memory Centre: Recall ---------- */
 $('recall-btn').onclick = async () => {
   const q = $('recall-input').value.trim();
   if (!q) return;
   $('recall-btn').disabled = true;
-  $('recall-results').innerHTML = '<div class="loading" style="font-size:13px;color:var(--muted)">Searching memories…</div>';
+  $('recall-results').innerHTML = '<div class="loading" style="font-size:13px;color:var(--muted)">Searching…</div>';
   try {
-    const r = await fetch(API + '/api/plan?memory=on').then(r => r.json());
-    // Use a direct recall approach through the ask endpoint as a workaround
-    const recall = await fetch(API + '/api/ask?q=' + encodeURIComponent(q)).then(r => r.json());
-    $('recall-results').innerHTML = recall.answer
-      ? `<div style="padding:14px;background:var(--bg);border-radius:8px;border-left:3px solid var(--blue);font-size:13px;line-height:1.6;white-space:pre-wrap">${recall.answer.replace(/</g,'&lt;')}</div>`
-      : '<div style="font-size:13px;color:var(--muted)">No memories found for this query.</div>';
-    toast('Recall complete', 'success');
-  } catch (e) {
-    $('recall-results').innerHTML = '<div style="font-size:13px;color:var(--danger)">Error: ' + e + '</div>';
-    toast('Recall failed', 'error');
-  }
+    const r = await fetch(API + '/api/ask?q=' + encodeURIComponent(q)).then(r => r.json());
+    $('recall-results').innerHTML = r.answer
+      ? `<div style="padding:14px;background:var(--bg);border-radius:8px;border-left:3px solid var(--blue);font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(r.answer)}</div>`
+      : '<div style="font-size:13px;color:var(--muted)">No memories found.</div>';
+  } catch (e) { $('recall-results').innerHTML = '<div style="color:var(--danger)">Error: ' + e + '</div>'; }
   $('recall-btn').disabled = false;
 };
-
-$('recall-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') $('recall-btn').click();
-});
+$('recall-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('recall-btn').click(); });
 
 /* ---------- Dark mode ---------- */
 $('dark-toggle').onclick = () => {

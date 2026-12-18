@@ -40,6 +40,7 @@ def _situation() -> str:
     societies = db.get_societies()
     buyers = db.get_buyers()
     inv_stats = db.get_inventory_stats()
+    stats = db.get_dashboard_stats()
     week_of = datetime.now().strftime("%d %b %Y")
     soc_lines = "\n".join(
         f"- {s['name']}: {s['flats']} flats, {s['bags_waiting']} bags waiting, area {s['area'] or 'unknown'}, yield {s['yield_rate']}%"
@@ -50,7 +51,10 @@ def _situation() -> str:
         for b in buyers
     ) or "- No buyers registered yet"
     return (
-        f"Week of {week_of}. Available inventory: {inv_stats['available']} bags.\n\n"
+        f"Week of {week_of}.\n"
+        f"Business snapshot: {stats['total_collected']} collected, {stats['total_reusable']} reusable, "
+        f"{stats['bags_sold']} sold, Rs {stats['revenue']} revenue, Rs {stats['expenses']} expenses, "
+        f"Rs {stats['profit']} profit. Available inventory: {inv_stats['available']} bags.\n\n"
         f"Societies waiting:\n{soc_lines}\n\nShops that buy from us:\n{buy_lines}"
     )
 
@@ -90,6 +94,8 @@ def plan(use_memory: bool, mem: Memory) -> dict:
             "which shops refused bags and why",
             "prices paid per bag by each shop",
             "pickup trip costs and break-even",
+            "which collection days work best for each society",
+            "buyer preferences for bag types and sizes",
         ]
         seen = set()
         for q in queries:

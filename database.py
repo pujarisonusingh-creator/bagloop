@@ -126,6 +126,14 @@ def init_db():
             description TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         );
+
+        CREATE TABLE IF NOT EXISTS approved_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_json TEXT NOT NULL,
+            approved_by TEXT NOT NULL DEFAULT 'operator',
+            notes TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
         """)
 
 
@@ -521,3 +529,83 @@ def get_weekly_chart_data():
             LIMIT 10
         """).fetchall()
         return rows
+
+
+def get_best_society():
+    with get_db() as db:
+        row = db.execute("""
+            SELECT s.name,
+                COALESCE(SUM(p.bags_reusable), 0) as total_reusable,
+                COALESCE(SUM(p.bags_collected), 0) as total_collected,
+                CASE WHEN SUM(p.bags_collected) > 0
+                    THEN ROUND(SUM(p.bags_reusable)*100.0/SUM(p.bags_collected), 1)
+                    ELSE 0 END as yield_rate
+            FROM societies s
+            LEFT JOIN pickups p ON p.society_id = s.id
+            GROUP BY s.id
+            HAVING total_collected > 0
+            ORDER BY yield_rate DESC, total_reusable DESC
+            LIMIT 1
+        """).fetchone()
+        return row
+
+
+def get_best_buyer():
+    with get_db() as db:
+        row = db.execute("""
+            SELECT b.name,
+                COALESCE(SUM(s.total_bags), 0) as total_bought,
+                COALESCE(SUM(s.total_amount), 0) as total_spent,
+                b.price_per_bag
+            FROM buyers b
+            LEFT JOIN sales s ON s.buyer_id = b.id
+            GROUP BY b.id
+            HAVING total_spent > 0
+            ORDER BY total_spent DESC
+            LIMIT 1
+        """).fetchone()
+        return row
+
+
+def get_expense_breakdown():
+    with get_db() as db:
+        return db.execute("""
+            SELECT category, COALESCE(SUM(amount), 0) as total,
+                COUNT(*) as count
+            FROM expenses
+            GROUP BY category
+            ORDER BY total DESC
+        """).fetchall()
+
+
+def get_revenue_by_buyer():
+    with get_db() as db:
+        return db.execute("""
+            SELECT b.name, COALESCE(SUM(s.total_bags), 0) as bags,
+                COALESCE(SUM(s.total_amount), 0) as revenue,
+                COALESCE(SUM(CASE WHEN s.payment_status='paid' THEN s.total_amount ELSE 0 END), 0) as paid,
+                COALESCE(SUM(CASE WHEN s.payment_status='pending' THEN s.total_amount ELSE 0 END), 0) as pending
+            FROM buyers b
+            LEFT JOIN sales s ON s.buyer_id = b.id
+            GROUP BY b.id
+            HAVING revenue > 0
+            ORDER BY revenue DESC
+        """).fetchall()
+
+
+def approve_plan(plan_json, notes=""):
+    with get_db() as db:
+        db.execute(
+            "INSERT INTO approved_plans (plan_json, notes) VALUES (?,?)",
+            (plan_json, notes),
+        )
+        pid = db.execute("SELECT last_insert_rowid() as id").fetchone()["id"]
+        db.execute("INSERT INTO activities (type, description) VALUES (?,?)", ("plan", f"Plan #{pid} approved by operator"))
+        return pid
+
+
+def get_approved_plans(limit=10):
+    with get_db() as db:
+        return db.execute(
+            "SELECT * FROM approved_plans ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()

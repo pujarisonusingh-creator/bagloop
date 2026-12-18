@@ -773,6 +773,40 @@ body {
           </div>
         </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:0">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#9733;</div>
+              <h3>Best Performers</h3>
+            </div>
+            <div class="card-body" id="dash-best">
+              <div style="color:var(--muted);font-size:13px">Loading...</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#9830;</div>
+              <h3>Expense Breakdown</h3>
+            </div>
+            <div class="card-body" id="dash-expenses">
+              <div style="color:var(--muted);font-size:13px">Loading...</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:0">
+          <div class="card-hdr">
+            <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#8377;</div>
+            <h3>Revenue by Buyer</h3>
+          </div>
+          <div class="card-body" style="padding:0;overflow-x:auto">
+            <table class="data-table">
+              <thead><tr><th>Buyer</th><th>Bags</th><th>Revenue</th><th>Paid</th><th>Pending</th></tr></thead>
+              <tbody id="dash-revenue-body"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="page-footer">
           All societies, shops, prices and records in this demo are invented for the hackathon.
           Scrap paper prices are from public trade listings; resale prices are estimates.
@@ -791,6 +825,7 @@ body {
         <div class="btn-row" style="margin-bottom:16px">
           <button class="btn btn-primary" onclick="openSocietyModal()">+ Add Society</button>
           <button class="btn btn-outline" onclick="openPickupModal()">+ Record Pickup</button>
+          <button class="btn btn-outline" onclick="openExpenseModal()">+ Add Expense</button>
         </div>
 
         <div class="card">
@@ -942,6 +977,7 @@ body {
             <span>&#9733;</span> Plan this week
           </button>
           <button class="btn btn-ghost" id="clear-plan">Reset</button>
+          <button class="btn btn-outline" onclick="approvePlan()" style="margin-left:auto">&#10003; Approve Plan</button>
         </div>
 
         <div class="grid-2">
@@ -1218,12 +1254,30 @@ body {
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-expense">
+  <div class="modal">
+    <div class="modal-hdr"><h3>Add Expense</h3><button class="modal-close" onclick="closeModal('modal-expense')">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>Category</label><select id="exf-cat"><option value="transport">Transport</option><option value="sorting">Sorting</option><option value="packaging">Packaging</option><option value="marketing">Marketing</option><option value="other">Other</option></select></div>
+        <div class="form-group"><label>Amount (Rs)</label><input id="exf-amount" type="number" min="0" value="0"></div>
+      </div>
+      <div class="form-group"><label>Description</label><input id="exf-desc" placeholder="What was this expense for?"></div>
+      <div class="form-group"><label>Date</label><input id="exf-date" type="date"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-expense')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveExpense()">Save Expense</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast-container" id="toasts"></div>
 
 <script>
 const $ = id => document.getElementById(id);
 const API = '';
-let _societies = [], _buyers = [];
+let _societies = [], _buyers = [], _lastPlanOn = '';
 
 /* ---------- Toast ---------- */
 function toast(msg, type = 'info') {
@@ -1329,6 +1383,50 @@ async function loadDashboard() {
         }
       });
     }
+    // Best performers
+    if (d.best_society) {
+      const bs = d.best_society;
+      $('dash-best').innerHTML = `
+        <div style="margin-bottom:12px">
+          <div style="font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;margin-bottom:4px">Best Society</div>
+          <div style="font-size:15px;font-weight:600">${esc(bs.name)}</div>
+          <div style="font-size:13px;color:var(--accent)">${bs.yield_rate}% yield &middot; ${bs.total_reusable} reusable bags</div>
+        </div>
+        ${d.best_buyer ? `<div>
+          <div style="font-size:11px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px;margin-bottom:4px">Best Buyer</div>
+          <div style="font-size:15px;font-weight:600">${esc(d.best_buyer.name)}</div>
+          <div style="font-size:13px;color:var(--blue)">${rs(d.best_buyer.total_spent)} total &middot; ${rs(d.best_buyer.price_per_bag)}/bag</div>
+        </div>` : ''}`;
+    } else {
+      $('dash-best').innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px 0">No data yet.</div>';
+    }
+
+    // Expense breakdown
+    if (d.expense_breakdown && d.expense_breakdown.length) {
+      const total = d.expense_breakdown.reduce((s,e) => s + e.total, 0);
+      $('dash-expenses').innerHTML = d.expense_breakdown.map(e => {
+        const pct = total > 0 ? Math.round(e.total / total * 100) : 0;
+        return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="flex:1;font-size:13px;text-transform:capitalize">${esc(e.category)}</span>
+          <div style="flex:2;height:6px;background:var(--line);border-radius:3px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--amber);border-radius:3px"></div></div>
+          <span style="font-size:13px;font-weight:600;min-width:70px;text-align:right">${rs(e.total)}</span>
+        </div>`;
+      }).join('');
+    } else {
+      $('dash-expenses').innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px 0">No expenses recorded.</div>';
+    }
+
+    // Revenue by buyer
+    if (d.revenue_by_buyer && d.revenue_by_buyer.length) {
+      $('dash-revenue-body').innerHTML = d.revenue_by_buyer.map(r =>
+        `<tr><td><strong>${esc(r.name)}</strong></td><td>${r.bags}</td><td>${rs(r.revenue)}</td>
+         <td style="color:var(--accent)">${rs(r.paid)}</td>
+         <td style="color:${r.pending > 0 ? '#b45309' : 'var(--muted)'}">${rs(r.pending)}</td></tr>`
+      ).join('');
+    } else {
+      $('dash-revenue-body').innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">No sales yet.</td></tr>';
+    }
+
   } catch(e) { console.error('Dashboard load error:', e); }
 }
 
@@ -1622,6 +1720,7 @@ $('run-plan').onclick = async () => {
       $('mems').innerHTML = on.memories.map(m => '<li>' + esc(m) + '</li>').join('');
       $('memwrap').hidden = false;
     }
+    _lastPlanOn = on.plan;
     toast('Plans generated', 'success');
   } catch (e) {
     $('plan-off').classList.remove('loading');
@@ -1686,6 +1785,43 @@ $('recall-btn').onclick = async () => {
   $('recall-btn').disabled = false;
 };
 $('recall-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('recall-btn').click(); });
+
+/* ---------- Expense Modal ---------- */
+function openExpenseModal() {
+  $('exf-date').value = new Date().toISOString().slice(0,10);
+  $('exf-amount').value = '';
+  $('exf-desc').value = '';
+  $('modal-expense').classList.add('open');
+}
+
+async function saveExpense() {
+  const body = {
+    category: $('exf-cat').value,
+    amount: +$('exf-amount').value,
+    description: $('exf-desc').value,
+    expense_date: $('exf-date').value,
+  };
+  if (!body.amount || body.amount <= 0) { toast('Enter a valid amount', 'error'); return; }
+  try {
+    await fetch(API + '/api/expenses', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    closeModal('modal-expense');
+    toast('Expense recorded', 'success');
+    loadExpenses(); loadDashboard();
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
+
+/* ---------- Plan Approval ---------- */
+async function approvePlan() {
+  if (!_lastPlanOn) { toast('Generate a plan first', 'error'); return; }
+  const notes = prompt('Optional notes for this approval:') || '';
+  try {
+    await fetch(API + '/api/plans/approve', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ plan_json: _lastPlanOn, notes })
+    });
+    toast('Plan approved by operator', 'success');
+  } catch(e) { toast('Error: ' + e, 'error'); }
+}
 
 /* ---------- Dark mode ---------- */
 $('dark-toggle').onclick = () => {

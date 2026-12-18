@@ -104,7 +104,19 @@ def dashboard():
     stats = db.get_dashboard_stats()
     activities = db.get_activities(10)
     chart = db.get_weekly_chart_data()
-    return {"stats": stats, "activities": activities, "chart": chart}
+    best_society = db.get_best_society()
+    best_buyer = db.get_best_buyer()
+    expense_breakdown = db.get_expense_breakdown()
+    revenue_by_buyer = db.get_revenue_by_buyer()
+    return {
+        "stats": stats,
+        "activities": activities,
+        "chart": chart,
+        "best_society": best_society,
+        "best_buyer": best_buyer,
+        "expense_breakdown": expense_breakdown,
+        "revenue_by_buyer": revenue_by_buyer,
+    }
 
 
 # --- Societies CRUD ---
@@ -319,3 +331,30 @@ def ask(q: str = ""):
     if not q or len(q) > 500:
         return {"question": q, "answer": "[Please provide a question under 500 characters.]"}
     return {"question": q, "answer": mem.reflect(q) or "[No answer from memory.]"}
+
+
+# --- Plan Approval ---
+class PlanApproval(BaseModel):
+    plan_json: str = Field(..., min_length=2, max_length=10000)
+    notes: str = ""
+
+@app.post("/api/plans/approve")
+def approve_plan(p: PlanApproval):
+    pid = db.approve_plan(p.plan_json, p.notes)
+    return {"id": pid, "ok": True}
+
+@app.get("/api/plans/approved")
+def get_approved():
+    return db.get_approved_plans()
+
+
+# --- Expense Breakdown ---
+@app.get("/api/expenses/breakdown")
+def expense_breakdown():
+    return db.get_expense_breakdown()
+
+
+# --- Revenue by Buyer ---
+@app.get("/api/revenue/buyers")
+def revenue_by_buyer():
+    return db.get_revenue_by_buyer()

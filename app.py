@@ -144,6 +144,11 @@ def create_society(s: SocietyIn):
 @app.put("/api/societies/{sid}")
 def edit_society(sid: int, s: SocietyIn):
     db.update_society(sid, name=s.name, flats=s.flats, bags_waiting=s.bags_waiting, area=s.area, contact=s.contact, notes=s.notes)
+    mem.retain(
+        content=f"Society updated: {s.name}, {s.flats} flats, {s.bags_waiting} bags waiting, area {s.area or 'unknown'}.",
+        context="Society information updated by operator.",
+        metadata={"source": "society_update", "society": s.name},
+    )
     return {"ok": True}
 
 @app.delete("/api/societies/{sid}")
@@ -170,6 +175,11 @@ class BuyerIn(BaseModel):
 def create_buyer(b: BuyerIn):
     try:
         bid = db.add_buyer(b.name, b.wants, b.price_per_bag, b.location, b.contact, b.notes)
+        mem.retain(
+            content=f"New buyer registered: {b.name} at {b.location or 'unknown location'}. Wants {b.wants or 'any bags'}, pays Rs {b.price_per_bag}/bag. Notes: {b.notes or 'none'}.",
+            context="Buyer registration recorded by operator.",
+            metadata={"source": "buyer", "buyer": b.name},
+        )
         return {"id": bid, "ok": True}
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=400)
@@ -177,6 +187,11 @@ def create_buyer(b: BuyerIn):
 @app.put("/api/buyers/{bid}")
 def edit_buyer(bid: int, b: BuyerIn):
     db.update_buyer(bid, name=b.name, wants=b.wants, price_per_bag=b.price_per_bag, location=b.location, contact=b.contact, notes=b.notes)
+    mem.retain(
+        content=f"Buyer updated: {b.name} at {b.location or 'unknown'}. Wants {b.wants or 'any bags'}, pays Rs {b.price_per_bag}/bag.",
+        context="Buyer information updated by operator.",
+        metadata={"source": "buyer_update", "buyer": b.name},
+    )
     return {"ok": True}
 
 @app.delete("/api/buyers/{bid}")
@@ -291,6 +306,11 @@ class ExpenseIn(BaseModel):
 @app.post("/api/expenses")
 def create_expense(e: ExpenseIn):
     db.add_expense(e.category, e.amount, e.description, e.expense_date)
+    mem.retain(
+        content=f"Expense recorded: {e.category} Rs {e.amount} on {e.expense_date}. Description: {e.description or 'none'}.",
+        context="Business expense recorded by operator.",
+        metadata={"source": "expense", "category": e.category, "date": e.expense_date},
+    )
     return {"ok": True}
 
 
@@ -333,6 +353,24 @@ def ask(q: str = ""):
     return {"question": q, "answer": mem.reflect(q) or "[No answer from memory.]"}
 
 
+@app.get("/api/memory/status")
+def memory_status():
+    return {
+        "status": mem.status,
+        "available": mem.available,
+        "bank_id": os.getenv("HINDSIGHT_BANK_ID", "bagloop"),
+        "base_url": os.getenv("HINDSIGHT_BASE_URL", ""),
+    }
+
+
+@app.get("/api/memory/recall")
+def memory_recall(q: str = ""):
+    if not q or len(q) > 500:
+        return {"query": q, "results": []}
+    results = mem.recall(q)
+    return {"query": q, "results": results, "count": len(results)}
+
+
 # --- Plan Approval ---
 class PlanApproval(BaseModel):
     plan_json: str = Field(..., min_length=2, max_length=10000)
@@ -341,6 +379,11 @@ class PlanApproval(BaseModel):
 @app.post("/api/plans/approve")
 def approve_plan(p: PlanApproval):
     pid = db.approve_plan(p.plan_json, p.notes)
+    mem.retain(
+        content=f"Plan #{pid} approved by operator. Notes: {p.notes or 'none'}. Plan summary: {p.plan_json[:500]}",
+        context="Weekly plan approved by human operator.",
+        metadata={"source": "plan_approval", "plan_id": pid},
+    )
     return {"id": pid, "ok": True}
 
 @app.get("/api/plans/approved")

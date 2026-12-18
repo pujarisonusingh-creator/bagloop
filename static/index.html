@@ -1034,7 +1034,7 @@ body {
           <div class="kpi accent">
             <div class="kpi-label"><span class="kpi-icon">&#9673;</span> Connection</div>
             <div class="kpi-value" id="mem-connection" style="font-size:18px">Checking...</div>
-            <div class="kpi-sub">Hindsight API status</div>
+            <div class="kpi-sub" id="mem-url">Hindsight API status</div>
           </div>
           <div class="kpi blue">
             <div class="kpi-label"><span class="kpi-icon">&#9731;</span> Bank</div>
@@ -1046,16 +1046,21 @@ body {
             <div class="kpi-value">26</div>
             <div class="kpi-sub">loaded via seed.py</div>
           </div>
+          <div class="kpi" style="border-left:3px solid var(--amber)">
+            <div class="kpi-label">Operations</div>
+            <div class="kpi-value" style="font-size:16px">retain · recall · reflect</div>
+            <div class="kpi-sub">3 Hindsight operations used</div>
+          </div>
         </div>
 
         <div class="card">
           <div class="card-hdr">
             <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#128270;</div>
-            <h3>Ask Memory</h3>
+            <h3>Ask Memory (reflect)</h3>
           </div>
           <div class="card-body">
             <p style="font-size:13px;color:var(--muted);margin-bottom:4px">
-              Use Hindsight <code>reflect</code> to ask a question about past operations.
+              Hindsight <code>reflect</code> reasons over all memories and returns a synthesised answer.
             </p>
             <div class="ask-row">
               <input class="ask-input" id="ask-input"
@@ -1069,11 +1074,11 @@ body {
         <div class="card">
           <div class="card-hdr">
             <div class="card-hdr-icon" style="background:var(--blue-light);color:var(--blue)">&#128161;</div>
-            <h3>Search Memories</h3>
+            <h3>Search Memories (recall)</h3>
           </div>
           <div class="card-body">
             <p style="font-size:13px;color:var(--muted);margin-bottom:4px">
-              Use Hindsight <code>recall</code> to find relevant past experiences.
+              Hindsight <code>recall</code> returns individual memories relevant to your query.
             </p>
             <div class="ask-row">
               <input class="ask-input" id="recall-input"
@@ -1084,26 +1089,56 @@ body {
           </div>
         </div>
 
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--accent-light);color:var(--accent-dark)">&#10003;</div>
+              <h3>What Gets Retained</h3>
+            </div>
+            <div class="card-body">
+              <p style="font-size:13px;color:var(--muted);margin-bottom:12px">Every action below is automatically retained to Hindsight memory, so the AI planner learns from real operations.</p>
+              <ul style="list-style:none;padding:0;margin:0;font-size:13px">
+                <li style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="color:var(--accent);font-weight:600">&#10003;</span> Pickups — society, bags, yield, costs</li>
+                <li style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="color:var(--accent);font-weight:600">&#10003;</span> Sales — buyer, bags, amount, payment</li>
+                <li style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="color:var(--accent);font-weight:600">&#10003;</span> Expenses — category, amount, description</li>
+                <li style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="color:var(--accent);font-weight:600">&#10003;</span> New buyers — preferences, prices, location</li>
+                <li style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="color:var(--accent);font-weight:600">&#10003;</span> Plan approvals — approved plan + operator notes</li>
+                <li style="padding:6px 0"><span style="color:var(--accent);font-weight:600">&#10003;</span> Manual outcomes — operator-typed observations</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128218;</div>
+              <h3>Hidden Patterns (seed data)</h3>
+            </div>
+            <div class="card-body">
+              <p style="font-size:13px;color:var(--muted);margin-bottom:12px">
+                The 26 seed records contain five hidden patterns the agent was <strong>never told about</strong>.
+                It discovers them only through Hindsight recall.
+              </p>
+              <table class="data-table">
+                <thead><tr><th>#</th><th>Pattern</th><th>Source</th></tr></thead>
+                <tbody>
+                  <tr><td>1</td><td>One society has the most bags but the worst yield</td><td>Recall only</td></tr>
+                  <tr><td>2</td><td>One society has the best yield, and one day is better</td><td>Recall only</td></tr>
+                  <tr><td>3</td><td>One bakery refuses a specific bag type</td><td>Recall only</td></tr>
+                  <tr><td>4</td><td>One boutique pays the most but only for one size</td><td>Recall only</td></tr>
+                  <tr><td>5</td><td>One shop accepts anything but pays the least</td><td>Recall only</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-hdr">
-            <div class="card-hdr-icon" style="background:var(--amber-light);color:#b45309">&#128218;</div>
-            <h3>Seed Data Patterns</h3>
+            <div class="card-hdr-icon" style="background:#f1f5f9;color:var(--muted)">&#9201;</div>
+            <h3>Recent Learning Events</h3>
           </div>
-          <div class="card-body">
-            <p style="font-size:13px;color:var(--muted);margin-bottom:16px">
-              The 26 seed records contain five hidden patterns that the agent was <strong>never told about</strong>.
-              It can only discover them through Hindsight recall. This is the core of the demo.
-            </p>
-            <table class="data-table">
-              <thead><tr><th>#</th><th>Pattern</th><th>Source</th></tr></thead>
-              <tbody>
-                <tr><td>1</td><td>One society has the most bags but the worst yield</td><td>Recall only</td></tr>
-                <tr><td>2</td><td>One society has the best yield, and one day of the week is better</td><td>Recall only</td></tr>
-                <tr><td>3</td><td>One bakery refuses a specific type of bag</td><td>Recall only</td></tr>
-                <tr><td>4</td><td>One boutique pays the most but only for one size</td><td>Recall only</td></tr>
-                <tr><td>5</td><td>One shop accepts anything but pays the least</td><td>Recall only</td></tr>
-              </tbody>
-            </table>
+          <div class="card-body" id="mem-events" style="max-height:300px;overflow-y:auto">
+            <div style="color:var(--muted);font-size:13px">Loading recent activities that were retained to memory...</div>
           </div>
         </div>
       </div>
@@ -1318,6 +1353,7 @@ function navigate(page) {
   if (page === 'collections') { loadSocieties(); loadPickups(); loadExpenses(); }
   if (page === 'inventory') loadInventory();
   if (page === 'buyers') { loadBuyers(); loadSales(); }
+  if (page === 'memory') loadMemoryStatus();
 }
 
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1)));
@@ -1777,14 +1813,47 @@ $('recall-btn').onclick = async () => {
   $('recall-btn').disabled = true;
   $('recall-results').innerHTML = '<div class="loading" style="font-size:13px;color:var(--muted)">Searching…</div>';
   try {
-    const r = await fetch(API + '/api/ask?q=' + encodeURIComponent(q)).then(r => r.json());
-    $('recall-results').innerHTML = r.answer
-      ? `<div style="padding:14px;background:var(--bg);border-radius:8px;border-left:3px solid var(--blue);font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(r.answer)}</div>`
-      : '<div style="font-size:13px;color:var(--muted)">No memories found.</div>';
+    const r = await fetch(API + '/api/memory/recall?q=' + encodeURIComponent(q)).then(r => r.json());
+    if (r.results && r.results.length > 0) {
+      $('recall-results').innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">${r.count} memories found</div>` +
+        r.results.map((m, i) =>
+          `<div style="padding:12px;margin-bottom:8px;background:var(--bg);border-radius:8px;border-left:3px solid var(--blue);font-size:13px;line-height:1.6"><span style="color:var(--blue);font-weight:600;margin-right:6px">#${i+1}</span>${esc(m)}</div>`
+        ).join('');
+    } else {
+      $('recall-results').innerHTML = '<div style="font-size:13px;color:var(--muted)">No memories found for this query.</div>';
+    }
   } catch (e) { $('recall-results').innerHTML = '<div style="color:var(--danger)">Error: ' + e + '</div>'; }
   $('recall-btn').disabled = false;
 };
 $('recall-input').addEventListener('keydown', e => { if (e.key === 'Enter') $('recall-btn').click(); });
+
+/* ---------- Memory Centre init ---------- */
+async function loadMemoryStatus() {
+  try {
+    const r = await fetch(API + '/api/memory/status').then(r => r.json());
+    $('mem-connection').textContent = r.available ? 'Connected' : 'Disconnected';
+    $('mem-connection').style.color = r.available ? 'var(--accent)' : 'var(--danger)';
+    $('mem-bank').textContent = r.bank_id || 'bagloop';
+    $('mem-url').textContent = r.base_url || 'No base URL set';
+  } catch(e) {
+    $('mem-connection').textContent = 'Error';
+    $('mem-connection').style.color = 'var(--danger)';
+  }
+  try {
+    const acts = await fetch(API + '/api/activities').then(r => r.json());
+    const memEvents = acts.filter(a => a.type && (a.type.includes('pickup') || a.type.includes('sale') || a.type.includes('expense') || a.type.includes('outcome') || a.type.includes('plan')));
+    const events = memEvents.length > 0 ? memEvents : acts.slice(0, 10);
+    if (events.length === 0) {
+      $('mem-events').innerHTML = '<div style="color:var(--muted);font-size:13px">No learning events yet. Record pickups, sales, or outcomes to teach the agent.</div>';
+    } else {
+      $('mem-events').innerHTML = events.map(a =>
+        `<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><span style="color:var(--muted);min-width:90px;display:inline-block">${a.created_at || ''}</span> <span style="font-weight:500">${esc(a.description || '')}</span></div>`
+      ).join('');
+    }
+  } catch(e) {
+    $('mem-events').innerHTML = '<div style="color:var(--danger);font-size:13px">Could not load events.</div>';
+  }
+}
 
 /* ---------- Expense Modal ---------- */
 function openExpenseModal() {

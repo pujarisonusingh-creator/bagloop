@@ -5,10 +5,12 @@ two answers is whether recalled memories are present.
 """
 
 import os
+from datetime import datetime
+
 import requests
 
 from memory import Memory
-from seed_data import SHOPS, SOCIETIES, THIS_WEEK
+import database as db
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -35,13 +37,21 @@ Be specific and short. Never invent a record that you were not given."""
 
 
 def _situation() -> str:
-    societies = "\n".join(
-        f"- {s['name']}: {s['flats']} flats, {s['bags_waiting']} bags waiting" for s in SOCIETIES
-    )
-    shops = "\n".join(f"- {s['name']}: asks for {s['wants']}" for s in SHOPS)
+    societies = db.get_societies()
+    buyers = db.get_buyers()
+    inv_stats = db.get_inventory_stats()
+    week_of = datetime.now().strftime("%d %b %Y")
+    soc_lines = "\n".join(
+        f"- {s['name']}: {s['flats']} flats, {s['bags_waiting']} bags waiting, area {s['area'] or 'unknown'}, yield {s['yield_rate']}%"
+        for s in societies
+    ) or "- No societies registered yet"
+    buy_lines = "\n".join(
+        f"- {b['name']}: asks for {b['wants']}, pays Rs {b['price_per_bag']}/bag, location {b['location'] or 'unknown'}"
+        for b in buyers
+    ) or "- No buyers registered yet"
     return (
-        f"Week of {THIS_WEEK['week_of']}. {THIS_WEEK['note']}\n\n"
-        f"Societies waiting:\n{societies}\n\nShops that buy from us:\n{shops}"
+        f"Week of {week_of}. Available inventory: {inv_stats['available']} bags.\n\n"
+        f"Societies waiting:\n{soc_lines}\n\nShops that buy from us:\n{buy_lines}"
     )
 
 
